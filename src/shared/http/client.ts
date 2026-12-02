@@ -1,0 +1,27 @@
+import axios from 'axios';
+import { HttpError } from '../errors.ts';
+
+const http = axios.create({ headers: { 'Cache-Control': 'no-cache' } });
+
+http.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response) {
+    throw new HttpError(error.response.status);
+  }
+  throw error;
+});
+
+export async function readJson<T>(path: string): Promise<T> {
+  const { data } = await http.get<T>(path);
+  return data;
+}
+
+export async function write<T = void>(method: 'POST' | 'PUT', url: string, data?: object): Promise<T> {
+  const csrf = await readJson<{ headerName: string; token: string }>('/api/auth/csrf');
+  const response = await http.request<T>({
+    method,
+    url,
+    data,
+    headers: { [csrf.headerName]: csrf.token },
+  });
+  return response.data;
+}
