@@ -15,3 +15,15 @@ esos reenvíos y sirve `index.html` para las rutas de React.
 El módulo `src/features/auth` contiene el formulario y el puerto de sesión.
 `src/main.tsx` conecta el adaptador de Spring con la aplicación. El cliente
 Axios compartido obtiene y envía el token CSRF en las operaciones de escritura.
+
+## Pruebas
+
+`npm test` ejecuta las pruebas de Vitest. Comprueban la consulta de sesión,
+el tratamiento de errores y el envío del token CSRF.
+
+Para Playwright, instala Chromium una vez con `npx playwright install chromium`.
+Arranca Spring con una base de datos de pruebas y una cuenta activa. Define
+`E2E_EMAIL` y `E2E_PASSWORD` en la terminal con las credenciales de esa cuenta.
+Si Spring usa otro puerto, exporta también `GIACPE_BACKEND_URL`. Después ejecuta
+`npm run test:e2e`. Playwright arranca Vite en el puerto 5174, abre Chromium y
+comprueba el inicio de sesión, la recarga, el cierre y el aviso por credenciales inválidas.
