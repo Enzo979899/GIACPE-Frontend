@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Link, Navigate, Route, Routes } from 'react-router';
+import { ZonesPage } from './features/zones/ZonesPage.tsx';
+import { CamerasPage } from './features/cameras/CamerasPage.tsx';
+import type { ZonesPort } from './features/zones/zones.ts';
+import type { CamerasPort } from './features/cameras/cameras.ts';
 import { Login } from './features/auth/Login.tsx';
 
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ session }: { session: SessionPort }) {
+export function App({ session, zones, cameras }: {
+  session: SessionPort; zones: ZonesPort; cameras: CamerasPort;
+}) {
   const [user, setUser] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [sessionError, setSessionError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const canEditFacility = user?.roles.includes('ROLE_GLOBAL_ADMIN') ?? false;
+  const canViewFacility = canEditFacility || Boolean(user?.roles.includes('ROLE_MANAGER'));
 
   const expireSession = useCallback(() => {
     setUser(null);
@@ -82,10 +90,18 @@ export function App({ session }: { session: SessionPort }) {
                   <button type="button" disabled={busy} onClick={signOut}>Cerrar sesión</button>
                 </nav>
               </details>
+              {canViewFacility && <nav aria-label="Recinto" className="facility-actions">
+                <Link to="/zonas">Zonas</Link>
+                <Link to="/camaras">Cámaras</Link>
+              </nav>}
             </>
           )}
           <Routes>
             <Route path="/" element={user ? null : <Login busy={busy} onSignIn={signIn} />} />
+            {canViewFacility && <>
+              <Route path="/zonas" element={<ZonesPage api={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
+              <Route path="/camaras" element={<CamerasPage api={cameras} zonesApi={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
+            </>}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </>
