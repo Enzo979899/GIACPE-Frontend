@@ -4,6 +4,8 @@ import { App } from './App.tsx';
 import { sessionApi } from './features/auth/sessionApi.ts';
 import { zonesApi } from './features/zones/zonesApi.ts';
 import { camerasApi } from './features/cameras/camerasApi.ts';
+import { usersApi } from './features/users/usersApi.ts';
+import { primaryZonesApi } from './features/users/primaryZonesApi.ts';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -11,6 +13,6 @@ if (!root) throw new Error('Falta el contenedor de GIACPE.');
 
 createRoot(root).render(
   <BrowserRouter>
-    <App session={sessionApi} zones={zonesApi} cameras={camerasApi} />
+    <App session={sessionApi} zones={zonesApi} cameras={camerasApi} users={usersApi} primaryZones={primaryZonesApi} />
   </BrowserRouter>,
 );

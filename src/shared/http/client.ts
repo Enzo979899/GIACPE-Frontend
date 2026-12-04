@@ -15,7 +15,7 @@ export async function readJson<T>(path: string): Promise<T> {
   return data;
 }
 
-export async function write<T = void>(method: 'POST' | 'PUT', url: string, data?: object): Promise<T> {
+export async function write<T = void>(method: 'POST' | 'PUT' | 'DELETE', url: string, data?: object): Promise<T> {
   const csrf = await readJson<{ headerName: string; token: string }>('/api/auth/csrf');
   const response = await http.request<T>({
     method,

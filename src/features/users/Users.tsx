@@ -1,0 +1,224 @@
+import { useEffect, useRef, useState } from 'react';
+
+import type { FormEvent } from 'react';
+import { HttpError } from '../../shared/errors.ts';
+import { roles } from './users.ts';
+import type { Access, Invitation as InvitationData, User, UsersPort } from './users.ts';
+
+type UserRowProps = {
+  user: User;
+  ownAccount: boolean;
+  busy: boolean;
+  onChangeAccess: (id: string, access: Access) => void;
+  onSelectPending: (id: string) => void;
+};
+
+type Listing = { loading?: boolean; error?: boolean; users?: User[] };
+
+function RoleSelect({ defaultValue = '', placeholder = false }) {
+  return (
+    <label>Rol
+      <select name="role" defaultValue={defaultValue} required>
+        {placeholder && <option value="">Selecciona un rol</option>}
+        {roles.map((role) => <option key={role}>{role}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: UserRowProps) {
+  const pending = user.activationStatus === 'PENDING';
+  const state = pending ? 'Pendiente de activación' : (user.enabled ? 'Habilitada' : 'Deshabilitada');
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const role = roles.find((option) => option === data.get('role'));
+    if (role) onChangeAccess(user.id, { role, enabled: data.has('enabled') });
+  }
+
+  return (
+    <li className="user">
+      <h3>{user.name}</h3>
+      <p>{user.email}</p>
+      <p>{[user.role, state, ownAccount && 'Tu cuenta'].filter(Boolean).join(' · ')}</p>
+      {pending && (
+        <button type="button" disabled={busy} onClick={() => onSelectPending(user.id)}>
+          Seleccionar para renovar invitación
+        </button>
+      )}
+      {!pending && !ownAccount && (
+        <form onSubmit={submit}>
+          <RoleSelect defaultValue={user.role} />
+          <label className="checkbox">
+            <input name="enabled" type="checkbox" defaultChecked={user.enabled} /> Cuenta habilitada
+          </label>
+          <button disabled={busy}>Guardar cambios</button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+function Invitation({ invitation }: { invitation: InvitationData }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState('');
+  const url = new URL(invitation.activationUrl);
+  const link = import.meta.env.DEV && url.origin === 'http://localhost:8080' && url.pathname === '/activate'
+    ? new URL(url.pathname + url.search + url.hash, window.location.origin).href
+    : url.href;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMessage('Enlace copiado.');
+    } catch {
+      input.current?.select();
+      setMessage('Enlace seleccionado. Cópialo con ⌘C o Ctrl+C.');
+    }
+  }
+
+  return (
+    <section>
+      <h2>Invitación de activación</h2>
+      <p>Caduca el {new Date(invitation.expiresAt).toLocaleString('es-ES')}.</p>
+      <label>Enlace <input ref={input} value={link} readOnly /></label>
+      <div className="facility-actions">
+        <button type="button" onClick={copy}>Copiar enlace</button>
+        <a href={link}>Abrir página de activación</a>
+      </div>
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+}
+
+export function Users({ api, email, onSessionExpired }: { api: UsersPort; email: string; onSessionExpired: () => void }) {
+  const [listing, setListing] = useState<Listing>({ loading: true });
+  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [invitation, setInvitation] = useState<InvitationData | null>(null);
+  const [renewId, setRenewId] = useState('');
+  const renewInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.list().then(
+      (users) => { if (active) setListing({ users }); },
+      (error) => {
+        if (!active) return;
+        if (error instanceof HttpError && error.status === 401) onSessionExpired();
+        else setListing({ error: true });
+      },
+    );
+    return () => { active = false; };
+  }, [api, onSessionExpired]);
+
+  async function reload() {
+    setListing({ loading: true });
+    try {
+      setListing({ users: await api.list() });
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) throw error;
+      setListing({ error: true });
+    }
+  }
+
+  async function run(task: () => Promise<void>, messages: Partial<Record<number, string>> = {}) {
+    if (busy) return;
+    setBusy(true);
+    setFeedback('');
+    try {
+      await task();
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) onSessionExpired();
+      else {
+        const message = error instanceof HttpError ? messages[error.status] : undefined;
+        setFeedback(message ?? (error instanceof HttpError && error.status === 403
+          ? 'No tienes permiso para realizar esta operación.' : 'No se pudo completar la operación.'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function showInvitation(result: InvitationData) {
+    setInvitation(result);
+    setRenewId(result.userId);
+    setFeedback('Invitación generada.');
+  }
+
+  function preauthorize(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get('name')).trim();
+    const email = String(data.get('email')).trim();
+    const role = roles.find((option) => option === data.get('role'));
+    if (!role) return;
+    if (!name) {
+      setFeedback('Introduce el nombre del usuario.');
+      return;
+    }
+    run(async () => {
+      showInvitation(await api.preauthorize({ name, email, role }));
+      form.reset();
+      await reload();
+    }, { 409: 'Ya existe una cuenta con ese correo.' });
+  }
+
+  function renew(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    run(async () => showInvitation(await api.renew(renewId)), {
+      409: 'No se puede renovar la invitación de ese usuario.',
+    });
+  }
+
+  function changeAccess(id: string, data: Access) {
+    run(async () => {
+      await api.changeAccess(id, data);
+      setFeedback('Acceso actualizado.');
+      await reload();
+    }, {
+      404: 'La cuenta ya no está disponible. Actualiza la lista.',
+      409: 'El cambio entra en conflicto con el estado de la cuenta o dejaría al sistema sin un administrador global activo.',
+    });
+  }
+
+  return (
+    <>
+      <h2>Usuarios</h2>
+      <button type="button" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</button>
+      <p role="status">{feedback}</p>
+      {listing.loading && <p role="status">Cargando usuarios…</p>}
+      {listing.error && <p role="alert">No se pudo cargar la lista de usuarios.</p>}
+      {listing.users?.length === 0 && <p>No hay usuarios.</p>}
+      {listing.users && listing.users.length > 0 && (
+        <ul className="user-list">
+          {listing.users.map((user) => (
+            <UserRow key={user.id + user.role + user.enabled} user={user} ownAccount={user.email.toLowerCase() === email.toLowerCase()}
+              busy={busy} onChangeAccess={changeAccess} onSelectPending={(id) => {
+                setRenewId(id);
+                renewInput.current?.focus();
+              }} />
+          ))}
+        </ul>
+      )}
+      <h2>Preautorizar usuario</h2>
+      <form onSubmit={preauthorize}>
+        <label>Nombre <input name="name" maxLength={150} required /></label>
+        <label>Correo electrónico <input name="email" type="email" maxLength={255} required /></label>
+        <RoleSelect placeholder />
+        <button disabled={busy || listing.loading}>Generar invitación</button>
+      </form>
+      <h2>Renovar invitación</h2>
+      <form onSubmit={renew}>
+        <label>ID de usuario
+          <input ref={renewInput} value={renewId} onChange={(event) => setRenewId(event.target.value)}
+            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" required />
+        </label>
+        <button disabled={busy}>Renovar enlace</button>
+      </form>
+      {invitation && <Invitation key={invitation.activationUrl} invitation={invitation} />}
+    </>
+  );
+}
