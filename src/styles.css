@@ -31,3 +31,9 @@ button:disabled { opacity: .6; cursor: wait; }
 
 .account-menu summary { cursor: pointer; width: fit-content; }
 .account-menu nav { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+
+.facility-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+nav.facility-actions { margin-top: 1rem; }
+.facility-list { padding-inline-start: 1.25rem; }
+.facility-list li { margin-block: .75rem; overflow-wrap: anywhere; }
+.facility-list .facility-actions { margin-top: .35rem; }
