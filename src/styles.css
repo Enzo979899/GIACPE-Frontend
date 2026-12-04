@@ -37,3 +37,15 @@ nav.facility-actions { margin-top: 1rem; }
 .facility-list { padding-inline-start: 1.25rem; }
 .facility-list li { margin-block: .75rem; overflow-wrap: anywhere; }
 .facility-list .facility-actions { margin-top: .35rem; }
+.user-list { list-style: none; padding: 0; }
+input[readonly] { margin-bottom: .75rem; }
+.user {
+  border: 1px solid #c7d9d7;
+  border-radius: .5rem;
+  padding: 1rem;
+  margin-bottom: .75rem;
+  overflow-wrap: anywhere;
+}
+.user h3, .user p { margin: 0 0 .5rem; }
+.user form { margin-top: .75rem; }
+.checkbox { display: flex; align-items: center; }
