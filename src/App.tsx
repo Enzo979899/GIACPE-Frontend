@@ -4,13 +4,16 @@ import { ZonesPage } from './features/zones/ZonesPage.tsx';
 import { CamerasPage } from './features/cameras/CamerasPage.tsx';
 import type { ZonesPort } from './features/zones/zones.ts';
 import type { CamerasPort } from './features/cameras/cameras.ts';
+import { Users } from './features/users/Users.tsx';
+import { PrimaryZonePage } from './features/users/PrimaryZonePage.tsx';
+import type { PrimaryZonesPort, UsersPort } from './features/users/users.ts';
 import { Login } from './features/auth/Login.tsx';
 
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ session, zones, cameras }: {
-  session: SessionPort; zones: ZonesPort; cameras: CamerasPort;
+export function App({ session, zones, cameras, users, primaryZones }: {
+  session: SessionPort; zones: ZonesPort; cameras: CamerasPort; users: UsersPort; primaryZones: PrimaryZonesPort;
 }) {
   const [user, setUser] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
@@ -87,18 +90,22 @@ export function App({ session, zones, cameras }: {
               <details className="account-menu">
                 <summary>Menú</summary>
                 <nav aria-label="Menú de cuenta">
+                  {canEditFacility && <Link to="/usuarios">Usuarios</Link>}
                   <button type="button" disabled={busy} onClick={signOut}>Cerrar sesión</button>
                 </nav>
               </details>
               {canViewFacility && <nav aria-label="Recinto" className="facility-actions">
                 <Link to="/zonas">Zonas</Link>
                 <Link to="/camaras">Cámaras</Link>
+                <Link to="/zonas-principales">Zona principal de efectivos</Link>
               </nav>}
             </>
           )}
           <Routes>
             <Route path="/" element={user ? null : <Login busy={busy} onSignIn={signIn} />} />
+            {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>
+              <Route path="/zonas-principales" element={<PrimaryZonePage api={primaryZones} zones={zones} onExpired={expireSession} />} />
               <Route path="/zonas" element={<ZonesPage api={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
               <Route path="/camaras" element={<CamerasPage api={cameras} zonesApi={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
             </>}
