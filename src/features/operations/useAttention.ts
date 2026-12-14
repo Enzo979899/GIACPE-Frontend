@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { HttpError } from '../../shared/errors.ts';
 import type { AttentionPort, Entry, Summary, MarkerGroup } from './activeAttention.ts';
 
+const refreshInterval = 15000;
+
 type Snapshot<T> = { data?: T; error?: string; updated?: number };
 
 export function useAttention(api: AttentionPort, central: boolean, expire: () => void) {
@@ -41,7 +43,7 @@ export function useAttention(api: AttentionPort, central: boolean, expire: () =>
       if (controller.signal.aborted) return;
       current = undefined;
       setBusy(false);
-      timer = window.setTimeout(refresh, 15000);
+      timer = window.setTimeout(refresh, refreshInterval);
     }
     function stop() {
       window.clearTimeout(timer);

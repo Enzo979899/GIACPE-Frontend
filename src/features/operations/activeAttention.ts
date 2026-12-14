@@ -53,3 +53,8 @@ export function elapsed(date: string, now: number) {
   if (!Number.isFinite(minutes)) return 'Fecha desconocida';
   return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min';
 }
+
+export type Item = Entry | Report;
+export function keyOf(item: Item) {
+  return 'id' in item ? item.type + item.id : 'report' + item.incidentId;
+}

@@ -1,15 +1,10 @@
 import { Button } from '../../shared/ui/Button.tsx';
-import { elapsed, priorities, states, tones, types, validRange } from './activeAttention.ts';
-import type { Entry, Report, Filters, Location } from './activeAttention.ts';
+import { keyOf, elapsed, priorities, states, tones, types, validRange } from './activeAttention.ts';
+import type { Item, Filters, Location } from './activeAttention.ts';
 import type { useAttention } from './useAttention.ts';
 
 type Feed = ReturnType<typeof useAttention>;
 export type PlaceNames = { zones: Record<string, string>; cameras: Record<string, string> };
-export type Item = Entry | Report;
-export function keyOf(item: Item) {
-  return 'id' in item ? item.type + item.id : 'report' + item.incidentId;
-}
-
 function place(item: Location, names: PlaceNames) {
   const zone = item.zoneId ? names.zones[item.zoneId] ?? item.zoneId : 'Sin zona';
   return zone + ' · ' + (names.cameras[item.cameraId] ?? item.cameraId ?? 'Sin cámara');
@@ -122,7 +117,7 @@ export function AttentionPanel({ feed, central, filters, change, names, items, s
         <ul className="max-h-[55vh] divide-y divide-line overflow-auto">
           {items.map(item => <li key={keyOf(item)}>
             <button aria-pressed={selected === keyOf(item)} onClick={() => pick(item)}
-              className="grid min-h-12 w-full cursor-pointer gap-2 rounded-md p-3 text-left text-sm wrap-anywhere hover:bg-ink focus-visible:-outline-offset-2 aria-pressed:bg-selected lg:grid-cols-[1fr_2fr_1fr_3fr_2fr_1fr] lg:items-center">
+              className="grid min-h-12 w-full cursor-pointer gap-2 rounded-md p-3 text-left text-sm wrap-anywhere hover:bg-ink focus-visible:-outline-offset-2 aria-pressed:bg-selected xl:grid-cols-[1fr_2fr_1fr_3fr_2fr_1fr] xl:items-center">
               {'id' in item && <strong className={tones[item.maxPriority]}>{priorities[item.maxPriority] ?? 'Sin prioridad'}</strong>}
               <strong>{title(item)}</strong>
               <span>{'id' in item ? states[item.status] ?? 'Sin estado' : 'Pendiente'}</span>
