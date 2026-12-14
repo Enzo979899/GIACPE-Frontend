@@ -1,3 +1,6 @@
+import { Button } from '../../shared/ui/Button.tsx';
+import { Field } from '../../shared/ui/Field.tsx';
+import { Panel } from '../../shared/ui/Panel.tsx';
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import type { ZonesPort } from '../zones/zones.ts';
@@ -28,10 +31,10 @@ function Assignment({ officerId, api, zones, onExpired }: {
   const choice = selected ?? current?.id ?? '';
 
   return (
-    <section>
+    <Panel>
       {records.loading && <p role="status">Consultando zona principal…</p>}
       {records.loadError && <p role="alert">No se pudo consultar la asignación. Comprueba el efectivo seleccionado.{' '}
-        <button onClick={records.reload}>Reintentar</button>
+        <Button variant="secondary" onClick={records.reload}>Reintentar</Button>
       </p>}
       {records.error && <p role="alert">{records.error}</p>}
       {records.notice && <p role="status">{records.notice}</p>}
@@ -42,22 +45,22 @@ function Assignment({ officerId, api, zones, onExpired }: {
           event.preventDefault();
           void save(choice);
         }}>
-          <label>Nueva zona principal
+          <Field label="Nueva zona principal">
             <select required disabled={records.busy} value={choice} onChange={(event) => setSelected(event.target.value)}>
               <option value="">Selecciona una zona</option>
               {availableZones.map((zone) => <option key={zone.id} value={zone.id}>
                 {zone.name}{zone.status === 'INACTIVE' ? ' (inactiva)' : ''}
               </option>)}
             </select>
-          </label>
+          </Field>
           <div className="facility-actions">
-            <button disabled={records.busy || !choice || choice === zoneId}>{zoneId ? 'Cambiar zona' : 'Asignar zona'}</button>
-            {zoneId && <button type="button" disabled={records.busy} onClick={() => void save(null)}>Retirar zona</button>}
+            <Button type="submit" disabled={records.busy || !choice || choice === zoneId}>{zoneId ? 'Cambiar zona' : 'Asignar zona'}</Button>
+            {zoneId && <Button variant="secondary" disabled={records.busy} onClick={() => void save(null)}>Retirar zona</Button>}
           </div>
         </form>
       </>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -68,17 +71,17 @@ function OfficerSelect({ api, onSelect, onExpired }: {
   const officers = records.data ?? [];
   if (records.loading) return <p role="status">Cargando efectivos…</p>;
   if (records.loadError) return <p role="alert">No se pudieron cargar los efectivos.{' '}
-    <button onClick={records.reload}>Reintentar</button>
+    <Button variant="secondary" onClick={records.reload}>Reintentar</Button>
   </p>;
   if (!officers.length) return <p>No hay efectivos activos.</p>;
-  return <label>Efectivo
+  return <Field label="Efectivo">
     <select defaultValue="" onChange={(event) => onSelect(event.target.value)}>
       <option value="">Selecciona un efectivo</option>
       {officers.map(({ id, name }) => <option key={id} value={id}>
         {officers.some((other) => other.id !== id && other.name === name) ? `${name} · ${id}` : name}
       </option>)}
     </select>
-  </label>;
+  </Field>;
 }
 
 export function PrimaryZonePage({ api, zones, onExpired }: {
@@ -87,10 +90,10 @@ export function PrimaryZonePage({ api, zones, onExpired }: {
   const [officerId, setOfficerId] = useState('');
 
   return (
-    <>
+    <Panel>
       <h2>Zona principal de efectivos</h2>
       <OfficerSelect api={api} onSelect={setOfficerId} onExpired={onExpired} />
       {officerId && <Assignment key={officerId} officerId={officerId} api={api} zones={zones} onExpired={onExpired} />}
-    </>
+    </Panel>
   );
 }

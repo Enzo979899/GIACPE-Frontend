@@ -1,3 +1,6 @@
+import { Button } from '../../shared/ui/Button.tsx';
+import { Field } from '../../shared/ui/Field.tsx';
+import { Panel } from '../../shared/ui/Panel.tsx';
 import { useCallback, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ZonesPort } from '../zones/zones.ts';
@@ -44,10 +47,10 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
   }
 
   return (
-    <section>
+    <Panel>
       <h2>Cámaras</h2>
       {records.loading && <p role="status">Cargando cámaras…</p>}
-      {records.loadError && <p role="alert">No se pudieron cargar las cámaras. <button onClick={records.reload}>Reintentar</button></p>}
+      {records.loadError && <p role="alert">No se pudieron cargar las cámaras. <Button variant="secondary" onClick={records.reload}>Reintentar</Button></p>}
       {records.error && <p role="alert">{records.error}</p>}
       {records.notice && <p role="status">{records.notice}</p>}
       {!records.loading && !records.loadError && records.data && (
@@ -59,7 +62,7 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
                 <strong>{camera.technicalReference}</strong> · {camera.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
                 {' · '}{camera.zoneId ? zones.find((zone) => zone.id === camera.zoneId)?.name ?? 'Zona desconocida' : 'Sin zona'}
                 {canEdit && <div className="facility-actions">
-                  <button disabled={records.busy} onClick={() => select(camera)} aria-label={'Editar cámara ' + camera.technicalReference}>Editar</button>
+                  <Button variant="secondary" disabled={records.busy} onClick={() => select(camera)} aria-label={'Editar cámara ' + camera.technicalReference}>Editar</Button>
                 </div>}
               </li>
             ))}
@@ -67,10 +70,10 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
           {canEdit && <>
             <h3>{editing ? 'Editar cámara' : 'Nueva cámara'}</h3>
             <form onSubmit={submit}>
-              <label>Referencia técnica
+              <Field label="Referencia técnica">
                 <input value={input.technicalReference} onChange={(event) => setInput({ ...input, technicalReference: event.target.value })} required maxLength={255} disabled={records.busy} />
-              </label>
-              <label>Estado
+              </Field>
+              <Field label="Estado">
                 <select value={input.status} disabled={records.busy} onChange={(event) => {
                   const status = event.target.value === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE';
                   const zoneId = status === 'ACTIVE' && !zones.some((zone) => zone.id === input.zoneId && zone.status === 'ACTIVE')
@@ -80,8 +83,8 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
                   <option value="ACTIVE">Activa</option>
                   <option value="INACTIVE">Inactiva</option>
                 </select>
-              </label>
-              <label>Zona
+              </Field>
+              <Field label="Zona">
                 <select value={input.zoneId ?? ''} required={active} disabled={records.busy} onChange={(event) => setInput({ ...input, zoneId: event.target.value || null })}>
                   <option value="">{active ? 'Selecciona una zona activa' : 'Sin zona'}</option>
                   {zones.filter((zone) => !active || zone.status === 'ACTIVE' || zone.id === input.zoneId).map((zone) => (
@@ -90,15 +93,15 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
                     </option>
                   ))}
                 </select>
-              </label>
+              </Field>
               <div className="facility-actions">
-                <button disabled={records.busy || !valid}>{editing ? 'Guardar cambios' : 'Crear cámara'}</button>
-                {editing && <button type="button" disabled={records.busy} onClick={() => select(null)}>Cancelar</button>}
+                <Button type="submit" disabled={records.busy || !valid}>{editing ? 'Guardar cambios' : 'Crear cámara'}</Button>
+                {editing && <Button variant="secondary" disabled={records.busy} onClick={() => select(null)}>Cancelar</Button>}
               </div>
             </form>
           </>}
         </>
       )}
-    </section>
+    </Panel>
   );
 }

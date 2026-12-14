@@ -1,3 +1,6 @@
+import { Button } from '../../shared/ui/Button.tsx';
+import { Field } from '../../shared/ui/Field.tsx';
+import { Panel } from '../../shared/ui/Panel.tsx';
 import { useEffect, useRef, useState } from 'react';
 
 import type { FormEvent } from 'react';
@@ -17,12 +20,12 @@ type Listing = { loading?: boolean; error?: boolean; users?: User[] };
 
 function RoleSelect({ defaultValue = '', placeholder = false }) {
   return (
-    <label>Rol
+    <Field label="Rol">
       <select name="role" defaultValue={defaultValue} required>
         {placeholder && <option value="">Selecciona un rol</option>}
         {roles.map((role) => <option key={role}>{role}</option>)}
       </select>
-    </label>
+    </Field>
   );
 }
 
@@ -43,9 +46,9 @@ function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: Us
       <p>{user.email}</p>
       <p>{[user.role, state, ownAccount && 'Tu cuenta'].filter(Boolean).join(' · ')}</p>
       {pending && (
-        <button type="button" disabled={busy} onClick={() => onSelectPending(user.id)}>
+        <Button variant="secondary" disabled={busy} onClick={() => onSelectPending(user.id)}>
           Seleccionar para renovar invitación
-        </button>
+        </Button>
       )}
       {!pending && !ownAccount && (
         <form onSubmit={submit}>
@@ -53,7 +56,7 @@ function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: Us
           <label className="checkbox">
             <input name="enabled" type="checkbox" defaultChecked={user.enabled} /> Cuenta habilitada
           </label>
-          <button disabled={busy}>Guardar cambios</button>
+          <Button type="submit" disabled={busy}>Guardar cambios</Button>
         </form>
       )}
     </li>
@@ -82,9 +85,11 @@ function Invitation({ invitation }: { invitation: InvitationData }) {
     <section>
       <h2>Invitación de activación</h2>
       <p>Caduca el {new Date(invitation.expiresAt).toLocaleString('es-ES')}.</p>
-      <label>Enlace <input ref={input} value={link} readOnly /></label>
+      <Field label="Enlace">
+        <input ref={input} value={link} readOnly />
+      </Field>
       <div className="facility-actions">
-        <button type="button" onClick={copy}>Copiar enlace</button>
+        <Button variant="secondary" onClick={copy}>Copiar enlace</Button>
         <a href={link}>Abrir página de activación</a>
       </div>
       {message && <p role="status">{message}</p>}
@@ -185,9 +190,9 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   }
 
   return (
-    <>
+    <Panel>
       <h2>Usuarios</h2>
-      <button type="button" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</button>
+      <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>
       <p role="status">{feedback}</p>
       {listing.loading && <p role="status">Cargando usuarios…</p>}
       {listing.error && <p role="alert">No se pudo cargar la lista de usuarios.</p>}
@@ -205,20 +210,24 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
       )}
       <h2>Preautorizar usuario</h2>
       <form onSubmit={preauthorize}>
-        <label>Nombre <input name="name" maxLength={150} required /></label>
-        <label>Correo electrónico <input name="email" type="email" maxLength={255} required /></label>
+        <Field label="Nombre">
+          <input name="name" maxLength={150} required />
+        </Field>
+        <Field label="Correo electrónico">
+          <input name="email" type="email" maxLength={255} required />
+        </Field>
         <RoleSelect placeholder />
-        <button disabled={busy || listing.loading}>Generar invitación</button>
+        <Button type="submit" disabled={busy || listing.loading}>Generar invitación</Button>
       </form>
       <h2>Renovar invitación</h2>
       <form onSubmit={renew}>
-        <label>ID de usuario
+        <Field label="ID de usuario">
           <input ref={renewInput} value={renewId} onChange={(event) => setRenewId(event.target.value)}
             pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" required />
-        </label>
-        <button disabled={busy}>Renovar enlace</button>
+        </Field>
+        <Button type="submit" disabled={busy}>Renovar enlace</Button>
       </form>
       {invitation && <Invitation key={invitation.activationUrl} invitation={invitation} />}
-    </>
+    </Panel>
   );
 }

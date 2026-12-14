@@ -1,5 +1,8 @@
+import { Button } from './shared/ui/Button.tsx';
+import { Panel } from './shared/ui/Panel.tsx';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router';
+import logo from './assets/giacpe.png';
+import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { ZonesPage } from './features/zones/ZonesPage.tsx';
 import { CamerasPage } from './features/cameras/CamerasPage.tsx';
 import type { ZonesPort } from './features/zones/zones.ts';
@@ -67,39 +70,39 @@ export function App({ session, zones, cameras, users, primaryZones }: {
   }
 
   return (
-    <main>
-      <h1>GIACPE</h1>
+    <main className={`mx-auto w-full space-y-5 wrap-anywhere px-4 sm:px-6 ${user ? 'max-w-3xl py-8' : 'max-w-md py-[12vh]'}`}>
+      <h1><img src={logo} alt="GIACPE" className={user ? 'w-36' : 'mx-auto w-44'} /></h1>
       {message && <p role="status">{message}</p>}
       {checking && <p role="status">Comprobando sesión…</p>}
       {sessionError && (
         <>
           <p role="alert">No se pudo comprobar la sesión. Comprueba que GIACPE está en marcha.</p>
-          <button type="button" onClick={() => {
+          <Button variant="secondary" onClick={() => {
             setChecking(true);
             setSessionError(false);
             void checkSession();
-          }}>Volver a comprobar</button>
+          }}>Volver a comprobar</Button>
         </>
       )}
       {!checking && !sessionError && (
         <>
           {user && (
-            <>
+            <Panel>
               <h2>Mi sesión</h2>
-              <p>{user.email} · {user.roles.filter((role) => role.startsWith('ROLE_')).join(', ')}</p>
+              <p className="text-muted">{user.email} · {user.roles.filter((role) => role.startsWith('ROLE_')).join(', ')}</p>
               <details className="account-menu">
                 <summary>Menú</summary>
                 <nav aria-label="Menú de cuenta">
-                  {canEditFacility && <Link to="/usuarios">Usuarios</Link>}
-                  <button type="button" disabled={busy} onClick={signOut}>Cerrar sesión</button>
+                  {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
+                  <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
                 </nav>
               </details>
               {canViewFacility && <nav aria-label="Recinto" className="facility-actions">
-                <Link to="/zonas">Zonas</Link>
-                <Link to="/camaras">Cámaras</Link>
-                <Link to="/zonas-principales">Zona principal de efectivos</Link>
+                <NavLink to="/zonas">Zonas</NavLink>
+                <NavLink to="/camaras">Cámaras</NavLink>
+                <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
               </nav>}
-            </>
+            </Panel>
           )}
           <Routes>
             <Route path="/" element={user ? null : <Login busy={busy} onSignIn={signIn} />} />
