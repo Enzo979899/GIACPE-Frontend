@@ -62,3 +62,18 @@ devuelve al inicio de sesión.
 
 Para comprobar el panel sin Spring, ejecuta
 `npm run test:e2e -- attention.spec.ts console.spec.ts`.
+
+## Revisión de alertas
+
+Los gestores y administradores globales pueden abrir Revisión de alertas
+desde la consola o elegir Revisar alerta en el detalle operativo. La vista
+muestra origen, prioridad, disponibilidad de evidencias e historial.
+Las alertas archivadas son de solo lectura.
+
+Sin evidencias, ambas decisiones requieren una justificación. Confirmar crea
+una incidencia cuyo detalle se puede desplegar en la respuesta. Descartar
+es definitivo. Tras aplicar la decisión se actualizan la cola, el historial
+y la atención activa. Si otro operador ya decidió, se consulta el estado actual.
+
+Ejecuta `npm run test:e2e -- attention.spec.ts` para probar ambos flujos
+y el conflicto entre operadores con respuestas simuladas.
