@@ -10,8 +10,8 @@ http.interceptors.response.use(undefined, (error: unknown) => {
   throw error;
 });
 
-export async function readJson<T>(path: string): Promise<T> {
-  const { data } = await http.get<T>(path);
+export async function readJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const { data } = await (signal ? http.get<T>(path, { signal }) : http.get<T>(path));
   return data;
 }
 

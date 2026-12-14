@@ -1,0 +1,60 @@
+export const types = { ALERT: 'Alerta', INCIDENT: 'Incidencia' };
+export const states = { PENDING: 'Pendiente', OPEN: 'Abierta', IN_PROGRESS: 'En curso' };
+export const priorities = { HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja' };
+export const tones = { HIGH: 'text-[#ff777d]', MEDIUM: 'text-[#f4bf68]', LOW: 'text-sky-300' };
+
+export type Location = { cameraId: string; zoneId: string | null; detectedAt: string };
+export type Entry = Location & {
+  id: string;
+  type: keyof typeof types;
+  status: keyof typeof states;
+  maxPriority: keyof typeof priorities;
+  responsibleOfficerId: string | null;
+};
+export type Report = Location & { incidentId: string; alertId: string };
+export type Summary = {
+  pendingAlerts: number;
+  activeIncidents: number;
+  pendingHumanReports: number;
+  pendingReports: Report[];
+};
+export type MarkerGroup = {
+  cameraId: string;
+  total: number;
+  maxPriority: Entry['maxPriority'];
+  members: Entry[];
+};
+
+export interface AttentionPort {
+  list(signal: AbortSignal): Promise<Entry[]>;
+  summary(signal: AbortSignal): Promise<Summary>;
+  markers(signal: AbortSignal): Promise<MarkerGroup[]>;
+}
+
+export type Filters = Partial<Record<'type' | 'status' | 'priority' | 'zoneId' | 'cameraId' | 'from' | 'to', string>>;
+
+export function validRange({ from, to }: Filters) {
+  return !from || !to || Date.parse(from) < Date.parse(to);
+}
+
+export function matches(item: Entry, f: Filters) {
+  const time = Date.parse(item.detectedAt);
+  return (!f.type || item.type === f.type)
+    && (!f.status || item.status === f.status)
+    && (!f.priority || item.maxPriority === f.priority)
+    && (!f.zoneId || item.zoneId === f.zoneId)
+    && (!f.cameraId || item.cameraId === f.cameraId)
+    && (!f.from || time >= Date.parse(f.from))
+    && (!f.to || time < Date.parse(f.to));
+}
+
+export function elapsed(date: string, now: number) {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(date)) / 60000));
+  if (!Number.isFinite(minutes)) return 'Fecha desconocida';
+  return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min';
+}
+
+export type Item = Entry | Report;
+export function keyOf(item: Item) {
+  return 'id' in item ? item.type + item.id : 'report' + item.incidentId;
+}

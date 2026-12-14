@@ -1,3 +1,4 @@
+import type { AttentionPort } from './features/operations/activeAttention.ts';
 import type { FloorPlansPort } from './features/console/floorPlans.ts';
 import { Button } from './shared/ui/Button.tsx';
 import { ConsolePage } from './features/console/ConsolePage.tsx';
@@ -16,7 +17,8 @@ import { Login } from './features/auth/Login.tsx';
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ plans, session, zones, cameras, users, primaryZones }: {
+export function App({ attention, plans, session, zones, cameras, users, primaryZones }: {
+  attention: AttentionPort;
   plans: FloorPlansPort;
   session: SessionPort; zones: ZonesPort; cameras: CamerasPort; users: UsersPort; primaryZones: PrimaryZonesPort;
 }) {
@@ -117,7 +119,8 @@ export function App({ plans, session, zones, cameras, users, primaryZones }: {
           <Routes>
             <Route path="/" element={
               !user ? <Login busy={busy} onSignIn={signIn} /> :
-                canViewFacility && <ConsolePage plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
+                (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
+                  <ConsolePage key={user.email + canViewFacility} central={canViewFacility} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
             } />
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>

@@ -45,3 +45,20 @@ Cada funcionalidad conserva sus validaciones, permisos y llamadas a puertos.
 
 Para probar la interfaz sin Spring, ejecuta
 `npm run test:e2e -- console.spec.ts facility.spec.ts users.spec.ts`.
+
+## Atención activa
+
+La consola consulta el listado autorizado, el resumen y los marcadores por
+cámara. Los agentes de campo solo consultan sus incidencias asignadas.
+Los filtros se aplican al listado completo en memoria y respetan el orden
+de Spring. Las fechas se introducen en hora local, con inicio incluido y fin
+excluido. El resumen conserva los totales globales. En el plano, la fracción
+indica cuántos casos coinciden con el filtro sobre el total de la cámara.
+
+La consola vuelve a consultar los datos 15 segundos después de cada ciclo,
+al recuperar la visibilidad y al pulsar Actualizar. Una advertencia identifica
+la última información válida si falla una consulta. La sesión caducada
+devuelve al inicio de sesión.
+
+Para comprobar el panel sin Spring, ejecuta
+`npm run test:e2e -- attention.spec.ts console.spec.ts`.
