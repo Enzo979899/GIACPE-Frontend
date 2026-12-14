@@ -77,3 +77,15 @@ y la atención activa. Si otro operador ya decidió, se consulta el estado actua
 
 Ejecuta `npm run test:e2e -- attention.spec.ts` para probar ambos flujos
 y el conflicto entre operadores con respuestas simuladas.
+
+## Gestión de incidencias
+
+En Atención activa, abre una incidencia y pulsa Gestionar incidencia.
+Los gestores y administradores globales pueden activar una intervención
+abierta y asignar un efectivo tanto antes como después de activarla.
+El selector muestra la zona principal y excluye al responsable actual.
+
+Reasignar o retirar al responsable requiere confirmación porque cancela
+cualquier solicitud de resolución pendiente. La consola actualiza la atención
+activa tras la operación. Ante un conflicto vuelve a consultar la incidencia
+y los efectivos. Los efectivos conservan la consulta de sus casos asignados.
