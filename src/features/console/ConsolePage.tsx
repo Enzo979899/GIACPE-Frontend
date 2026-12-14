@@ -117,7 +117,7 @@ export function ConsolePage({ attention, central, plans, zones, cameras, onExpir
           <Button variant="secondary" className="lg:hidden" aria-expanded={!hidePlan}
             onClick={() => setHidePlan(!hidePlan)}>{hidePlan ? 'Mostrar plano' : 'Ocultar plano'}</Button>
           <div className={hidePlan ? 'hidden lg:grid' : 'grid min-w-0'}>
-          <FloorViewer target={item?.cameraId} markers={feed.markers.data ?? []}
+          <FloorViewer caseKey={active} target={item?.cameraId} markers={feed.markers.data ?? []}
             filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired} zones={data} cameras={cameraRecords.data ?? []}
             zoneId={selected?.id} cameraId={selection?.cameraId}
             onZone={zoneId => select({ zoneId })} onCamera={selectCamera} />

@@ -11,6 +11,7 @@ type Props = {
   markers: MarkerGroup[];
   filters: Filters;
   target?: string;
+  caseKey?: string;
   api: FloorPlansPort;
   onExpired: () => void;
   zones: Zone[];
@@ -28,7 +29,7 @@ export function FloorViewer(props: Props) {
   const floor = floors.find(item => item.id === floorId) ?? floors[0];
 
   const manual = useRef(0);
-  const { target, api, onExpired } = props;
+  const { target, caseKey, api, onExpired } = props;
   useEffect(() => {
     if (!target || !data.length) return;
     const revision = manual.current;
@@ -55,7 +56,7 @@ export function FloorViewer(props: Props) {
     }
     void locate();
     return () => { cancelled = true; };
-  }, [target, api, data, onExpired]);
+  }, [caseKey, target, api, data, onExpired]);
 
   return (
     <section aria-labelledby="plan" className="flex min-w-0 flex-col rounded-lg border border-line bg-surface">

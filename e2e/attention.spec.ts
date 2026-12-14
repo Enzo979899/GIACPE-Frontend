@@ -88,6 +88,16 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   expect(images).toBe(2);
+
+  const panel = page.locator('#attention');
+  await panel.getByText('Limpiar filtros').click();
+  await panel.getByRole('button', { name: /alert001/ }).click();
+  await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
+  await page.getByLabel('Planta', { exact: true }).selectOption('1');
+  await expect(page.getByAltText('Plano 1')).toBeVisible();
+  await panel.getByRole('button', { name: /case0001/ }).click();
+  await expect(page.getByAltText('Plano 2')).toBeVisible();
+  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
 });
 
 test('partial failures retain stale data until recovery and clear resolved details', async ({ page }) => {
