@@ -31,7 +31,7 @@ export function ConsolePage({ review, attention, central, plans, zones, cameras,
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
-  const [reviewing, setReviewing] = useState<{ id?: string }>();
+  const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
   const [reports, setReports] = useState(false);
   const entries = feed.list.data ?? [];
   const pending = feed.summary.data?.pendingReports ?? [];
@@ -83,7 +83,7 @@ export function ConsolePage({ review, attention, central, plans, zones, cameras,
   </div>;
 
   function openReview(id?: string) {
-    setReviewing({ id });
+    setReviewing(previous => ({ id, revision: (previous?.revision ?? 0) + 1 }));
     requestAnimationFrame(() => document.getElementById('review')?.focus());
   }
 
@@ -94,7 +94,7 @@ export function ConsolePage({ review, attention, central, plans, zones, cameras,
         document.getElementById('attention')?.focus();
       }} />
       {central && (reviewing
-        ? <ReviewPanel key={reviewing.id} initial={reviewing.id} api={review} names={names}
+        ? <ReviewPanel key={reviewing.revision} initial={reviewing.id} api={review} names={names}
             expire={onExpired} refresh={feed.reload} close={() => setReviewing(undefined)} />
         : <Button variant="secondary" className="self-start" onClick={() => openReview()}>Revisión de alertas</Button>)}
       {!central && detail}

@@ -178,3 +178,18 @@ for (const action of ['confirmation', 'discard', 'conflict']) {
     }
   });
 }
+
+test('reopening the active alert leaves the archive and restores the requested detail', async ({ page }) => {
+  const record = { ...alert, detectionType: 'Caída', evidenceAvailable: true };
+  await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+  await page.route('**/api/alerts?archived=true', route => route.fulfill({ json: [] }));
+  await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+  const open = page.getByText('Revisar alerta', { exact: true });
+  await open.click();
+  await page.getByText('Archivadas', { exact: true }).click();
+  await expect(page.getByText('No hay alertas archivadas.')).toBeVisible();
+  await open.click();
+  await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
+});
