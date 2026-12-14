@@ -1,3 +1,5 @@
+import { ReviewPanel } from '../review/ReviewPanel.tsx';
+import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, Overview, Detail } from '../operations/AttentionPanel.tsx';
 import { useAttention } from '../operations/useAttention.ts';
 import { keyOf, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
@@ -11,6 +13,7 @@ import type { Zone, ZonesPort } from '../zones/zones.ts';
 
 type ConsoleProps = {
   central: boolean;
+  review: ReviewPort;
   attention: AttentionPort;
   plans: FloorPlansPort;
   zones: ZonesPort;
@@ -18,7 +21,7 @@ type ConsoleProps = {
   onExpired: () => void;
 };
 
-export function ConsolePage({ attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
+export function ConsolePage({ review, attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
   const load = useCallback(async () => central ? zones.list() : [], [central, zones]);
   const { data = [], loading, loadError, reload } = useRecords(load, onExpired);
@@ -28,6 +31,7 @@ export function ConsolePage({ attention, central, plans, zones, cameras, onExpir
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
+  const [reviewing, setReviewing] = useState<{ id?: string }>();
   const [reports, setReports] = useState(false);
   const entries = feed.list.data ?? [];
   const pending = feed.summary.data?.pendingReports ?? [];
@@ -74,7 +78,14 @@ export function ConsolePage({ attention, central, plans, zones, cameras, onExpir
   }
   const detail = item && <div tabIndex={-1} id="operational-detail">
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
+    {central && 'type' in item && item.type === 'ALERT' &&
+      <Button onClick={() => openReview(item.id)}>Revisar alerta</Button>}
   </div>;
+
+  function openReview(id?: string) {
+    setReviewing({ id });
+    requestAnimationFrame(() => document.getElementById('review')?.focus());
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -82,6 +93,10 @@ export function ConsolePage({ attention, central, plans, zones, cameras, onExpir
         change(next, showReports);
         document.getElementById('attention')?.focus();
       }} />
+      {central && (reviewing
+        ? <ReviewPanel key={reviewing.id} initial={reviewing.id} api={review} names={names}
+            expire={onExpired} refresh={feed.reload} close={() => setReviewing(undefined)} />
+        : <Button variant="secondary" className="self-start" onClick={() => openReview()}>Revisión de alertas</Button>)}
       {!central && detail}
       <div className="min-w-0 lg:order-last">
         <AttentionPanel feed={feed} central={central} filters={filters} change={change}
