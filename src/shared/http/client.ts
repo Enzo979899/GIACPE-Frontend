@@ -25,3 +25,8 @@ export async function write<T = void>(method: 'POST' | 'PUT' | 'DELETE', url: st
   });
   return response.data;
 }
+
+export async function readBlob(path: string): Promise<Blob> {
+  const { data } = await http.get<Blob>(path, { responseType: 'blob' });
+  return data;
+}

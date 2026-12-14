@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/floors', route => route.fulfill({ json: [] }));
+});
+
 test('login fits a narrow screen and supports keyboard submission', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401 }));
@@ -69,9 +73,89 @@ test('console retries a failed zone request and handles an empty facility', asyn
     json: { email: 'admin@example.test', roles: ['ROLE_GLOBAL_ADMIN'] },
   }));
   await page.route('**/api/zones', route => route.fulfill({ json: [] }));
+  await page.route('**/api/cameras', route => route.fulfill({ json: [] }));
   await page.route('**/api/zones', route => route.fulfill({ status: 500 }), { times: 1 });
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('No se pudieron cargar las zonas');
   await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.getByText('Sin planos publicados.')).toBeVisible();
   await expect(page.getByText('No hay zonas registradas.')).toBeVisible();
+});
+
+test('published plans track zone and camera selection across panels and recover from image errors', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({
+    json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] },
+  }));
+  await page.route('**/api/zones', route => route.fulfill({ json: [
+    { id: 'a', name: 'Acceso', status: 'ACTIVE' },
+    { id: 'b', name: 'Patio', status: 'ACTIVE' },
+  ] }));
+  await page.route('**/api/cameras', route => route.fulfill({ json: [
+    { id: 'c', technicalReference: 'CAM-02', zoneId: 'b', status: 'ACTIVE' },
+  ] }));
+  await page.route('**/api/floors', route => route.fulfill({ json: [
+    { id: '0', name: 'Oculta', enabled: false, planId: 'p0' },
+    { id: '1', name: 'Baja', enabled: true, planId: 'p1' },
+    { id: '2', name: 'Alta', enabled: true, planId: 'p2' },
+  ] }));
+  await page.route('**/api/floor-plans/*', route => {
+    const id = route.request().url().split('/').pop()!;
+    return route.fulfill({ json: {
+      plan: { id, name: 'Mapa ' + id, enabled: true, floorId: id.slice(1) },
+      zones: id === 'p1' ? [{ targetId: 'b', x: 0.25, y: 0.5 }] : [],
+      cameras: id === 'p1' ? [{ targetId: 'c', x: 0.75, y: 0.5 }] : [],
+    } });
+  });
+  const image = await page.screenshot();
+  await page.route('**/api/floor-plans/*/image', route => route.fulfill({ body: image, contentType: 'image/png' }));
+  await page.route('**/api/floor-plans/p1/image', route => route.fulfill({ status: 500 }), { times: 1 });
+  await page.goto('/');
+  const plan = page.getByRole('region', { name: 'Plano del recinto' });
+  await plan.getByText('Reintentar').click();
+  await expect(plan.getByRole('option')).toHaveCount(2);
+  const patio = page.getByRole('button', { name: 'Patio', exact: true });
+  const zone = plan.getByRole('button', { name: 'Zona Patio' });
+  const camera = plan.getByRole('button', { name: 'Cámara CAM-02' });
+  const detail = page.getByRole('button', { name: 'CAM-02', exact: true });
+  await zone.click();
+  await expect(patio).toHaveAttribute('aria-pressed', 'true');
+  await detail.click();
+  await expect(camera).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Acceso' }).click();
+  await expect(zone).toHaveAttribute('aria-pressed', 'false');
+  await camera.click();
+  await expect(detail).toHaveAttribute('aria-pressed', 'true');
+  await expect(patio).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBe(320);
+  const bounds = (await plan.getByRole('img').boundingBox())!;
+  const marker = (await camera.boundingBox())!;
+  expect(marker.x + marker.width / 2).toBeCloseTo(bounds.x + bounds.width * 0.75, 0);
+  expect(marker.y + marker.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 0);
+  await page.getByLabel('Planta').selectOption('2');
+  await expect(plan.getByRole('img', { name: 'Mapa p2' })).toBeVisible();
+  await expect(camera).toHaveCount(0);
+  await expect(plan).toContainText('Selección sin posición');
+});
+
+test('console never requests the image of a plan withdrawn after listing floors', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({
+    json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] },
+  }));
+  await page.route('**/api/zones', route => route.fulfill({ json: [] }));
+  await page.route('**/api/cameras', route => route.fulfill({ json: [] }));
+  await page.route('**/api/floors', route => route.fulfill({ json: [
+    { id: '1', name: 'Baja', enabled: true, planId: 'old' },
+  ] }));
+  await page.route('**/api/floor-plans/old', route => route.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', enabled: false, floorId: null }, zones: [], cameras: [],
+  } }));
+  let requested = false;
+  await page.route('**/api/floor-plans/old/image', route => {
+    requested = true;
+    return route.abort();
+  });
+  await page.goto('/');
+  await expect(page.getByText('El plano ya no está publicado.')).toBeVisible();
+  expect(requested).toBe(false);
 });
