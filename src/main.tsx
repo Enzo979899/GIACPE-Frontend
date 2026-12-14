@@ -1,3 +1,4 @@
+import { floorPlansApi } from './features/console/floorPlansApi.ts';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App.tsx';
@@ -13,6 +14,6 @@ if (!root) throw new Error('Falta el contenedor de GIACPE.');
 
 createRoot(root).render(
   <BrowserRouter>
-    <App session={sessionApi} zones={zonesApi} cameras={camerasApi} users={usersApi} primaryZones={primaryZonesApi} />
+    <App plans={floorPlansApi} session={sessionApi} zones={zonesApi} cameras={camerasApi} users={usersApi} primaryZones={primaryZonesApi} />
   </BrowserRouter>,
 );

@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
 import { defineConfig, devices } from '@playwright/test';
+
+if (existsSync('.env.local')) loadEnvFile('.env.local');
 
 const baseURL = 'http://127.0.0.1:5174';
 
