@@ -130,3 +130,66 @@ test('automatic refresh keeps filters and expires the session on 401', async ({ 
   await page.clock.fastForward(16000);
   await expect(page.getByText(/La sesión ha caducado/)).toBeVisible();
 });
+
+for (const action of ['confirmation', 'discard', 'conflict']) {
+  test('alert review: ' + action, async ({ page }) => {
+    const record = { ...alert, detectionType: 'Caída', evidenceAvailable: action === 'confirmation' };
+    let calls = 0;
+    await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+    await page.route('**/api/alerts', route => route.fulfill({ json: calls ? [] : [record] }));
+    await page.route('**/api/alerts?archived=true', route => route.fulfill({ json: [record] }));
+    await page.route('**/api/alerts/alert001', route => route.fulfill({ json: {
+      alert: record, history: calls ? [{ occurredAt: location.detectedAt, description: 'Decisión registrada' }] : [],
+    } }));
+    await page.route('**/api/alerts/alert001/*', route => {
+      const request = route.request();
+      calls++;
+      expect(request.method()).toBe('POST');
+      expect(request.headers()['x-csrf']).toBe('test');
+      expect(request.postDataJSON().justification).toBe(record.evidenceAvailable ? null : 'Verificado');
+      expect(request.url()).toContain('/alert001/' + (record.evidenceAvailable ? 'confirmation' : 'discard'));
+      record.status = record.evidenceAvailable ? 'CONFIRMED' : 'DISCARDED';
+      return route.fulfill(record.evidenceAvailable ? { status: 201, json: { ...incident, alertId: record.id } }
+        : { status: action === 'conflict' ? 409 : 204 });
+    });
+    await page.goto('/');
+    await page.getByText('Revisión de alertas', { exact: true }).click();
+    const panel = page.locator('#review');
+    await panel.getByRole('button', { name: /Caída/ }).click();
+    await panel.getByText(record.evidenceAvailable ? 'Confirmar alerta' : 'Descartar alerta').click();
+    const apply = panel.getByText('Aplicar decisión');
+    if (!record.evidenceAvailable) {
+      await expect(apply).toBeDisabled();
+      await panel.getByLabel(/Justificación/).fill(' Verificado ');
+    }
+    await apply.click();
+    await expect(panel.getByText(/Decisión registrada/)).toBeVisible();
+    await expect(panel.getByText('No hay alertas pendientes.')).toBeVisible();
+    expect(calls).toBe(1);
+    if (action === 'confirmation') {
+      await panel.getByText('Ver incidencia creada').click();
+      await expect(panel.getByText(/case0001/)).toBeVisible();
+    } else {
+      if (action === 'conflict') await expect(panel.getByText(/Otro operador/)).toBeVisible();
+      await panel.getByText('Archivadas', { exact: true }).click();
+      await panel.getByRole('button', { name: /Descartada/ }).click();
+      await expect(panel.getByText(/Decisión registrada/)).toBeVisible();
+      await expect(panel.getByLabel(/Justificación/)).toHaveCount(0);
+    }
+  });
+}
+
+test('reopening the active alert leaves the archive and restores the requested detail', async ({ page }) => {
+  const record = { ...alert, detectionType: 'Caída', evidenceAvailable: true };
+  await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+  await page.route('**/api/alerts?archived=true', route => route.fulfill({ json: [] }));
+  await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+  const open = page.getByText('Revisar alerta', { exact: true });
+  await open.click();
+  await page.getByText('Archivadas', { exact: true }).click();
+  await expect(page.getByText('No hay alertas archivadas.')).toBeVisible();
+  await open.click();
+  await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
+});

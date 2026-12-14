@@ -1,3 +1,4 @@
+import type { ReviewPort } from './features/review/review.ts';
 import type { AttentionPort } from './features/operations/activeAttention.ts';
 import type { FloorPlansPort } from './features/console/floorPlans.ts';
 import { Button } from './shared/ui/Button.tsx';
@@ -17,7 +18,8 @@ import { Login } from './features/auth/Login.tsx';
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ attention, plans, session, zones, cameras, users, primaryZones }: {
+export function App({ review, attention, plans, session, zones, cameras, users, primaryZones }: {
+  review: ReviewPort;
   attention: AttentionPort;
   plans: FloorPlansPort;
   session: SessionPort; zones: ZonesPort; cameras: CamerasPort; users: UsersPort; primaryZones: PrimaryZonesPort;
@@ -120,7 +122,7 @@ export function App({ attention, plans, session, zones, cameras, users, primaryZ
             <Route path="/" element={
               !user ? <Login busy={busy} onSignIn={signIn} /> :
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
-                  <ConsolePage key={user.email + canViewFacility} central={canViewFacility} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
+                  <ConsolePage key={user.email + canViewFacility} central={canViewFacility} review={review} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
             } />
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>
