@@ -1,8 +1,8 @@
 import { Button } from './shared/ui/Button.tsx';
-import { Panel } from './shared/ui/Panel.tsx';
+import { ConsolePage } from './features/console/ConsolePage.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import logo from './assets/giacpe.png';
-import { NavLink, Navigate, Route, Routes } from 'react-router';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ZonesPage } from './features/zones/ZonesPage.tsx';
 import { CamerasPage } from './features/cameras/CamerasPage.tsx';
 import type { ZonesPort } from './features/zones/zones.ts';
@@ -23,6 +23,7 @@ export function App({ session, zones, cameras, users, primaryZones }: {
   const [sessionError, setSessionError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const { pathname } = useLocation();
   const canEditFacility = user?.roles.includes('ROLE_GLOBAL_ADMIN') ?? false;
   const canViewFacility = canEditFacility || Boolean(user?.roles.includes('ROLE_MANAGER'));
 
@@ -69,9 +70,34 @@ export function App({ session, zones, cameras, users, primaryZones }: {
     }
   }
 
+  const width = canViewFacility && pathname === '/' ? 'max-w-[112rem]' : 'max-w-3xl';
+
   return (
-    <main className={`mx-auto w-full space-y-5 wrap-anywhere px-4 sm:px-6 ${user ? 'max-w-3xl py-8' : 'max-w-md py-[12vh]'}`}>
-      <h1><img src={logo} alt="GIACPE" className={user ? 'w-36' : 'mx-auto w-44'} /></h1>
+    <main className={`mx-auto w-full space-y-5 wrap-anywhere px-4 sm:px-6 ${user ? width + ' py-5' : 'max-w-md py-[12vh]'}`}>
+      <header className={user ? 'flex flex-wrap items-center justify-between gap-4' : ''}>
+        <h1><img src={logo} alt="GIACPE" className={user ? 'w-36' : 'mx-auto w-44'} /></h1>
+        {user && (
+          <div className="flex flex-wrap items-center gap-4">
+            <div>
+              <h2 className="text-sm">Mi sesión</h2>
+              <p className="text-xs text-muted">{user.email} · {user.roles.filter((role) => role.startsWith('ROLE_')).join(', ')}</p>
+            </div>
+            <details className="account-menu">
+              <summary>Menú</summary>
+              <nav aria-label="Menú de cuenta">
+                {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
+                <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
+              </nav>
+            </details>
+          </div>
+        )}
+      </header>
+      {canViewFacility && <nav aria-label="Recinto" className="facility-actions">
+        <NavLink to="/">Consola</NavLink>
+        <NavLink to="/zonas">Zonas</NavLink>
+        <NavLink to="/camaras">Cámaras</NavLink>
+        <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
+      </nav>}
       {message && <p role="status">{message}</p>}
       {checking && <p role="status">Comprobando sesión…</p>}
       {sessionError && (
@@ -86,26 +112,11 @@ export function App({ session, zones, cameras, users, primaryZones }: {
       )}
       {!checking && !sessionError && (
         <>
-          {user && (
-            <Panel>
-              <h2>Mi sesión</h2>
-              <p className="text-muted">{user.email} · {user.roles.filter((role) => role.startsWith('ROLE_')).join(', ')}</p>
-              <details className="account-menu">
-                <summary>Menú</summary>
-                <nav aria-label="Menú de cuenta">
-                  {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
-                  <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
-                </nav>
-              </details>
-              {canViewFacility && <nav aria-label="Recinto" className="facility-actions">
-                <NavLink to="/zonas">Zonas</NavLink>
-                <NavLink to="/camaras">Cámaras</NavLink>
-                <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
-              </nav>}
-            </Panel>
-          )}
           <Routes>
-            <Route path="/" element={user ? null : <Login busy={busy} onSignIn={signIn} />} />
+            <Route path="/" element={
+              !user ? <Login busy={busy} onSignIn={signIn} /> :
+                canViewFacility && <ConsolePage zones={zones} cameras={cameras} onExpired={expireSession} />
+            } />
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>
               <Route path="/zonas-principales" element={<PrimaryZonePage api={primaryZones} zones={zones} onExpired={expireSession} />} />

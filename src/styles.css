@@ -48,3 +48,10 @@
   }
   .checkbox { @apply flex items-center gap-2; }
 }
+
+.plan-grid {
+  background-color: var(--color-ink);
+  background-image: linear-gradient(#38516640 1px, transparent 1px),
+    linear-gradient(90deg, #38516640 1px, transparent 1px);
+  background-size: 24px 24px;
+}
