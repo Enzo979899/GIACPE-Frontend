@@ -1,3 +1,6 @@
+import { Button } from '../../shared/ui/Button.tsx';
+import { Field } from '../../shared/ui/Field.tsx';
+import { Panel } from '../../shared/ui/Panel.tsx';
 import type { FormEvent } from 'react';
 import type { Credentials } from './session.ts';
 
@@ -12,13 +15,17 @@ export function Login({ onSignIn, busy }: { onSignIn: (credentials: Credentials)
   }
 
   return (
-    <section>
+    <Panel>
       <h2>Iniciar sesión</h2>
       <form onSubmit={submit}>
-        <label>Correo electrónico <input name="email" type="email" autoComplete="username" required /></label>
-        <label>Contraseña <input name="password" type="password" autoComplete="current-password" required /></label>
-        <button disabled={busy}>Entrar</button>
+        <Field label="Correo electrónico">
+          <input name="email" type="email" autoComplete="username" required />
+        </Field>
+        <Field label="Contraseña">
+          <input name="password" type="password" autoComplete="current-password" required />
+        </Field>
+        <Button type="submit" disabled={busy}>Entrar</Button>
       </form>
-    </section>
+    </Panel>
   );
 }
