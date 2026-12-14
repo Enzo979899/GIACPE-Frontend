@@ -1,0 +1,25 @@
+import type { Entry } from '../operations/activeAttention.ts';
+import type { FieldOfficerOption } from '../users/users.ts';
+
+export type Incident = Pick<Entry, 'id' | 'responsibleOfficerId'> & {
+  alertId: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+};
+
+export type Change = { action: 'activate' } | { action: 'remove' }
+  | { action: 'assign' | 'reassign'; officerId: string };
+
+export interface IncidentPort {
+  detail(id: string): Promise<Incident>;
+  officers(): Promise<FieldOfficerOption[]>;
+  change(id: string, change: Change): Promise<Incident>;
+}
+
+export function allowed(item: Incident, change: Change) {
+  if (change.action === 'activate') return item.status === 'OPEN';
+  if (item.status !== 'OPEN' && item.status !== 'IN_PROGRESS') return false;
+  const current = item.responsibleOfficerId;
+  if (change.action === 'remove') return Boolean(current);
+  return Boolean(change.officerId) && change.officerId !== current
+    && (change.action === 'assign' ? !current : Boolean(current));
+}

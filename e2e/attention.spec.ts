@@ -58,6 +58,7 @@ test('officer uses only the scoped list on a narrow screen', async ({ page }) =>
   await page.getByRole('button', { name: /case0001/ }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('Abierta');
   expect(await page.locator('html').evaluate(e => e.scrollWidth)).toBe(320);
+  await expect(page.getByText('Gestionar incidencia')).toHaveCount(0);
   expect(restricted).toEqual([]);
 });
 
@@ -192,4 +193,70 @@ test('reopening the active alert leaves the archive and restores the requested d
   await expect(page.getByText('No hay alertas archivadas.')).toBeVisible();
   await open.click();
   await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
+});
+
+test.describe('incident management', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+    await page.route('**/api/users/field-officers', route => route.fulfill({ json: [
+      { id: 'one', name: 'Ana', primaryZoneId: 'z' }, { id: 'two', name: 'Luis', primaryZoneId: null },
+    ] }));
+  });
+
+  async function openIncident(page: Page) {
+    await page.goto('/');
+    await page.locator('#attention').getByRole('button', { name: /case0001/ }).click();
+    await page.getByText('Gestionar incidencia').click();
+    return page.getByLabel('Gestión de incidencia');
+  }
+
+  test('central activates, assigns, replaces and removes the officer', async ({ page }) => {
+    const data = { ...incident, alertId: alert.id, responsibleOfficerId: null as string | null };
+    const methods: string[] = [];
+    await page.route(list, route => route.fulfill({ json: [data] }));
+    await page.route('**/api/incidents/case0001', route => route.fulfill({ json: data }));
+    await page.route('**/api/incidents/case0001/*', route => {
+      const request = route.request();
+      expect(request.headers()['x-csrf']).toBe('test');
+      methods.push(request.method() + ' ' + request.url().split('/').pop());
+      if (request.url().endsWith('/activation')) data.status = 'IN_PROGRESS';
+      else data.responsibleOfficerId = request.method() === 'DELETE' ? null : request.postDataJSON().officerId;
+      return route.fulfill({ json: data });
+    });
+    const panel = await openIncident(page);
+    await panel.getByText('Activar intervención').click();
+    await expect(panel).toContainText('En curso');
+    await expect(panel.getByText('Asignar', { exact: true })).toBeDisabled();
+    await panel.getByLabel('Efectivo responsable').selectOption('one');
+    await panel.getByText('Asignar', { exact: true }).click();
+    await expect(panel).toContainText('En curso · Ana');
+    await panel.getByLabel('Efectivo responsable').selectOption('two');
+    await panel.getByText('Reasignar', { exact: true }).click();
+    await expect(panel).toContainText('solicitud de resolución pendiente');
+    await panel.getByText('Confirmar cambio').click();
+    await expect(panel).toContainText('En curso · Luis');
+    await panel.getByText('Retirar asignación').click();
+    await panel.getByRole('button', { name: 'Cancelar' }).click();
+    await panel.getByText('Retirar asignación').click();
+    await panel.getByText('Confirmar cambio').click();
+    await expect(panel).toContainText('En curso · Sin asignar');
+    await expect(page.getByLabel('Detalle operativo')).toContainText('Responsable: Sin asignar');
+    expect(methods).toEqual(['POST activation', 'POST assignment', 'PUT assignment', 'DELETE assignment']);
+  });
+
+  test('a conflict reloads the assignment without repeating the command', async ({ page }) => {
+    let owner: string | null = null;
+    await page.route('**/api/incidents/case0001', route => route.fulfill({
+      json: { ...incident, alertId: alert.id, responsibleOfficerId: owner },
+    }));
+    await page.route('**/api/incidents/case0001/assignment', route => {
+      owner = 'two';
+      return route.fulfill({ status: 409 });
+    });
+    const panel = await openIncident(page);
+    await panel.getByLabel('Efectivo responsable').selectOption('one');
+    await panel.getByText('Asignar', { exact: true }).click();
+    await expect(panel.getByRole('alert')).toContainText('han cambiado');
+    await expect(panel).toContainText('Abierta · Luis');
+  });
 });

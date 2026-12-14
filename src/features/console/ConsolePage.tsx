@@ -1,3 +1,5 @@
+import { IncidentPanel } from '../incidents/IncidentPanel.tsx';
+import type { IncidentPort } from '../incidents/incidents.ts';
 import { ReviewPanel } from '../review/ReviewPanel.tsx';
 import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, Overview, Detail } from '../operations/AttentionPanel.tsx';
@@ -13,6 +15,7 @@ import type { Zone, ZonesPort } from '../zones/zones.ts';
 
 type ConsoleProps = {
   central: boolean;
+  incidents: IncidentPort;
   review: ReviewPort;
   attention: AttentionPort;
   plans: FloorPlansPort;
@@ -21,7 +24,7 @@ type ConsoleProps = {
   onExpired: () => void;
 };
 
-export function ConsolePage({ review, attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
+export function ConsolePage({ incidents, review, attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
   const load = useCallback(async () => central ? zones.list() : [], [central, zones]);
   const { data = [], loading, loadError, reload } = useRecords(load, onExpired);
@@ -31,6 +34,7 @@ export function ConsolePage({ review, attention, central, plans, zones, cameras,
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
+  const [managing, manage] = useState<string>();
   const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
   const [reports, setReports] = useState(false);
   const entries = feed.list.data ?? [];
@@ -59,6 +63,7 @@ export function ConsolePage({ review, attention, central, plans, zones, cameras,
     ...names, cameras: Object.fromEntries(Object.entries(names.cameras).filter(([id]) => availableCameras.has(id))),
   } : names;
   function select(next?: typeof context) {
+    manage(undefined);
     setActive(undefined);
     setContext(next);
   }
@@ -73,11 +78,15 @@ export function ConsolePage({ review, attention, central, plans, zones, cameras,
   function pick(next: Item) {
     setContext(undefined);
     setHidePlan(false);
+    manage(undefined);
     setActive(keyOf(next));
     requestAnimationFrame(() => document.getElementById('operational-detail')?.focus());
   }
   const detail = item && <div tabIndex={-1} id="operational-detail">
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
+    {central && 'type' in item && item.type === 'INCIDENT' && (managing === item.id
+      ? <IncidentPanel key={item.id} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={feed.reload} />
+      : <Button onClick={() => manage(item.id)}>Gestionar incidencia</Button>)}
     {central && 'type' in item && item.type === 'ALERT' &&
       <Button onClick={() => openReview(item.id)}>Revisar alerta</Button>}
   </div>;

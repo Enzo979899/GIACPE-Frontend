@@ -121,7 +121,10 @@ export function AttentionPanel({ feed, central, filters, change, names, items, s
               {'id' in item && <strong className={tones[item.maxPriority]}>{priorities[item.maxPriority] ?? 'Sin prioridad'}</strong>}
               <strong>{title(item)}</strong>
               <span>{'id' in item ? states[item.status] ?? 'Sin estado' : 'Pendiente'}</span>
-              <span>{place(item, names)}</span>
+              <span>{place(item, names)}
+                {central && 'type' in item && item.type === 'INCIDENT' && !item.responsibleOfficerId &&
+                  <span className="block text-muted">Sin asignar</span>}
+              </span>
               <span className="text-muted">{new Date(item.detectedAt).toLocaleString('es-ES')}</span>
               <span>{elapsed(item.detectedAt, source.updated ?? 0)}</span>
             </button>
