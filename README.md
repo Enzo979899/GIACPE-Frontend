@@ -89,3 +89,12 @@ Reasignar o retirar al responsable requiere confirmación porque cancela
 cualquier solicitud de resolución pendiente. La consola actualiza la atención
 activa tras la operación. Ante un conflicto vuelve a consultar la incidencia
 y los efectivos. Los efectivos conservan la consulta de sus casos asignados.
+
+## Seguimiento de incidencias
+
+En el detalle de una incidencia de Atención activa, pulsa Ver seguimiento.
+La central y el efectivo asignado pueden consultar la cronología en el orden
+del servidor. Los eventos de IA muestran detección y recepción en hora local.
+Se distinguen los eventos recuperados y las interrupciones de comunicación.
+Pulsa Actualizar seguimiento para consultar novedades. La cronología abierta
+se recarga también al gestionar la intervención o cambiar el responsable.
