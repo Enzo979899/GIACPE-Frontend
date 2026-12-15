@@ -30,6 +30,7 @@ function RoleSelect({ defaultValue = '', placeholder = false }) {
 }
 
 function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: UserRowProps) {
+  const [deactivation, setDeactivation] = useState<Access>();
   const pending = user.activationStatus === 'PENDING';
   const state = pending ? 'Pendiente de activación' : (user.enabled ? 'Habilitada' : 'Deshabilitada');
 
@@ -37,7 +38,10 @@ function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: Us
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const role = roles.find((option) => option === data.get('role'));
-    if (role) onChangeAccess(user.id, { role, enabled: data.has('enabled') });
+    if (!role || busy) return;
+    const access = { role, enabled: data.has('enabled') };
+    if (user.enabled && !access.enabled) setDeactivation(access);
+    else onChangeAccess(user.id, access);
   }
 
   return (
@@ -50,7 +54,19 @@ function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: Us
           Seleccionar para renovar invitación
         </Button>
       )}
-      {!pending && !ownAccount && (
+      {!pending && !ownAccount && (deactivation ? (
+        <div className="space-y-2">
+          <p>¿Desactivar la cuenta de {user.email} con el rol {deactivation.role}?</p>
+          <p>Perderá el acceso. Sus intervenciones pueden quedar sin responsable y sus solicitudes pendientes pueden cancelarse.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" disabled={busy} onClick={() => {
+              onChangeAccess(user.id, deactivation);
+              setDeactivation(undefined);
+            }}>Confirmar desactivación</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setDeactivation(undefined)}>Cancelar</Button>
+          </div>
+        </div>
+      ) : (
         <form onSubmit={submit}>
           <RoleSelect defaultValue={user.role} />
           <label className="checkbox">
@@ -58,7 +74,7 @@ function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: Us
           </label>
           <Button type="submit" disabled={busy}>Guardar cambios</Button>
         </form>
-      )}
+      ))}
     </li>
   );
 }
@@ -181,7 +197,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   function changeAccess(id: string, data: Access) {
     run(async () => {
       await api.changeAccess(id, data);
-      setFeedback('Acceso actualizado.');
+      setFeedback(data.enabled ? 'Acceso actualizado.' : 'Cuenta deshabilitada.');
       await reload();
     }, {
       404: 'La cuenta ya no está disponible. Actualiza la lista.',
