@@ -58,6 +58,13 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   await row.getByLabel('Rol').selectOption('MANAGER');
   await row.getByLabel('Cuenta habilitada').uncheck();
   await row.getByRole('button', { name: 'Guardar cambios' }).click();
+  await row.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(row.getByLabel('Cuenta habilitada')).toBeChecked();
+  await row.getByLabel('Rol').selectOption('MANAGER');
+  await row.getByLabel('Cuenta habilitada').uncheck();
+  await row.getByRole('button', { name: 'Guardar cambios' }).click();
+  await row.getByRole('button', { name: 'Confirmar desactivación' }).click();
+  await expect(page.getByText('Cuenta deshabilitada.')).toBeVisible();
   await expect(row.getByText('MANAGER · Deshabilitada')).toBeVisible();
 });
 
