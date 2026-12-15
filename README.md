@@ -78,6 +78,15 @@ y la atención activa. Si otro operador ya decidió, se consulta el estado actua
 Ejecuta `npm run test:e2e -- attention.spec.ts` para probar ambos flujos
 y el conflicto entre operadores con respuestas simuladas.
 
+## Evidencias multimedia
+
+En Revisión de alertas o en el detalle de una incidencia de Atención activa,
+pulsa **Ver evidencias** para consultar las capturas y clips. El servidor
+comprueba el acceso de nuevo al abrir cada archivo. Solo se muestra uno a la vez.
+Las entradas retiradas o sin archivo conservan su fecha y no permiten abrirlo.
+Usa **Actualizar evidencias** para consultar cambios o **Reintentar** si falla
+la carga. La consulta no modifica la alerta ni la incidencia.
+
 ## Gestión de incidencias
 
 En Atención activa, abre una incidencia y pulsa Gestionar incidencia.

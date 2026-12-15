@@ -1,3 +1,5 @@
+import type { EvidencePort } from '../evidence/evidence.ts';
+import { EvidencePanel } from '../evidence/EvidencePanel.tsx';
 import { useCallback, useState } from 'react';
 import { Button } from '../../shared/ui/Button.tsx';
 import { useRecords } from '../../shared/useRecords.ts';
@@ -6,6 +8,7 @@ import { priorities, tones, states } from '../operations/activeAttention.ts';
 import { canDecide, statuses, type Decision, type Incident, type ReviewPort } from './review.ts';
 
 type Props = {
+  evidence: EvidencePort;
   api: ReviewPort;
   initial?: string;
   names: { cameras: Record<string, string>; zones: Record<string, string> };
@@ -65,7 +68,7 @@ function Retry({ reload }: { reload: () => void }) {
     <Button variant="secondary" onClick={reload}>Reintentar</Button></div>;
 }
 
-function Review({ api, id, names, expire, refresh, archived }: Props & { id: string; archived: boolean }) {
+function Review({ evidence, api, id, names, expire, refresh, archived }: Props & { id: string; archived: boolean }) {
   const load = useCallback(() => api.detail(id), [api, id]);
   const detail = useRecords(load, expire);
   const [reason, setReason] = useState('');
@@ -112,6 +115,7 @@ function Review({ api, id, names, expire, refresh, archived }: Props & { id: str
         <p className="text-sm text-muted">{a.id} · {date(a.detectedAt)}</p>
         <p>{a.zoneId ? names.zones[a.zoneId] ?? a.zoneId : 'Sin zona'} · {names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
+        <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} />
         <h4 className="border-t border-line pt-3">Evolución</h4>
         {!detail.data?.history.length && <p>Sin cambios registrados.</p>}
         <ol className="max-h-48 space-y-2 overflow-auto text-sm">

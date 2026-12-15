@@ -1,3 +1,5 @@
+import type { EvidencePort } from '../evidence/evidence.ts';
+import { EvidencePanel } from '../evidence/EvidencePanel.tsx';
 import { ResolutionPanel } from '../incidents/ResolutionPanel.tsx';
 import { IncidentHistory } from '../incidents/IncidentHistory.tsx';
 import { IncidentPanel } from '../incidents/IncidentPanel.tsx';
@@ -17,6 +19,7 @@ import type { Zone, ZonesPort } from '../zones/zones.ts';
 
 type ConsoleProps = {
   central: boolean;
+  evidence: EvidencePort;
   incidents: IncidentPort;
   review: ReviewPort;
   attention: AttentionPort;
@@ -26,7 +29,7 @@ type ConsoleProps = {
   onExpired: () => void;
 };
 
-export function ConsolePage({ incidents, review, attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
+export function ConsolePage({ evidence, incidents, review, attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
   const load = useCallback(async () => central ? zones.list() : [], [central, zones]);
   const { data = [], loading, loadError, reload } = useRecords(load, onExpired);
@@ -109,6 +112,8 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
         }} />}
     {'type' in item && item.type === 'INCIDENT' &&
       <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={historyRevision} />}
+    {'type' in item && item.type === 'INCIDENT' &&
+      <EvidencePanel key={'evidence-' + item.id} api={evidence} source="incidents" id={item.id} expire={onExpired} />}
     {central && 'type' in item && item.type === 'ALERT' &&
       <Button onClick={() => openReview(item.id)}>Revisar alerta</Button>}
   </div>;
@@ -129,7 +134,7 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
         document.getElementById('attention')?.focus();
       }} />
       {central && (reviewing
-        ? <ReviewPanel key={reviewing.revision} initial={reviewing.id} api={review} names={names}
+        ? <ReviewPanel evidence={evidence} key={reviewing.revision} initial={reviewing.id} api={review} names={names}
             expire={onExpired} refresh={feed.reload} close={() => setReviewing(undefined)} />
         : <Button variant="secondary" className="self-start" onClick={() => openReview()}>Revisión de alertas</Button>)}
       {!central && detail}
