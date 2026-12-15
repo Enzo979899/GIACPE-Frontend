@@ -77,9 +77,10 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
           <ul className="facility-list">
             {records.data.cameras.map((camera) => (
               <li key={camera.id}>
-                <strong>{camera.technicalReference}</strong> · {camera.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
+                <div><strong>{camera.technicalReference}</strong> · {camera.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
                 {' · '}{camera.zoneId ? zones.find((zone) => zone.id === camera.zoneId)?.name ?? 'Zona desconocida' : 'Sin zona'}
                 <p className="text-sm text-muted wrap-anywhere">Vídeo: {camera.videoReference ?? 'Sin asociar'}</p>
+                </div>
                 {canEdit && <div className="facility-actions">
                   <Button variant="secondary" disabled={records.busy} onClick={() => select(camera)} aria-label={'Editar cámara ' + camera.technicalReference}>Editar</Button>
                   <Button variant="secondary" disabled={records.busy} onClick={() => {

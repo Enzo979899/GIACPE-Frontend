@@ -55,9 +55,11 @@ export function PlansPage({ api, onExpired, cameras, zones }: Props & Catalogs) 
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {records.loadError && <p role="alert">No se pudieron consultar las plantas y los planos.</p>}
-    <Button variant="secondary" disabled={busy || records.loading} onClick={records.reload}>Actualizar datos</Button>
-    <Button className="ms-2" disabled={busy || records.loading || records.loadError || !plans.length}
-      onClick={() => { setNotice(''); setError(''); setEditing(true); }}>Editar posiciones</Button>
+    <div className="facility-actions">
+      <Button variant="secondary" disabled={busy || records.loading} onClick={records.reload}>Actualizar datos</Button>
+      <Button className="ms-2" disabled={busy || records.loading || records.loadError || !plans.length}
+        onClick={() => { setNotice(''); setError(''); setEditing(true); }}>Editar posiciones</Button>
+    </div>
     {records.loading && <p role="status">Consultando planos…</p>}
     <fieldset disabled={busy || records.loading || records.loadError} className="grid min-w-0 gap-6 lg:grid-cols-2">
       <div className="grid min-w-0 content-start gap-5">

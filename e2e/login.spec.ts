@@ -25,7 +25,7 @@ test('signs in, keeps the session after reload, and signs out', async ({ page })
   await expect(page.getByRole('heading', { name: 'Mi sesión' })).toBeVisible();
   await page.reload();
   await expect(page.getByText('test@example.test', { exact: false })).toBeVisible();
-  await page.getByText('Menú', { exact: true }).click();
+  await expect(page.getByText('Menú', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await page.reload();

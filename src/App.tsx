@@ -12,7 +12,7 @@ import { Button } from './shared/ui/Button.tsx';
 import { ConsolePage } from './features/console/ConsolePage.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import logo from './assets/giacpe.png';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ZonesPage } from './features/zones/ZonesPage.tsx';
 import { CamerasPage } from './features/cameras/CamerasPage.tsx';
 import type { ZonesPort } from './features/zones/zones.ts';
@@ -98,37 +98,30 @@ export function App({ notifications, archive, evidence, incidents, review, atten
     }
   }
 
-  const width = canViewFacility && pathname === '/' ? 'max-w-[112rem]' : 'max-w-3xl';
-
   return (
-    <main className={`mx-auto w-full space-y-5 wrap-anywhere px-4 sm:px-6 ${user ? width + ' py-5' : 'max-w-md py-[12vh]'}`}>
+    <main className={`mx-auto w-full space-y-5 wrap-anywhere px-4 sm:px-6 ${user ? 'max-w-[112rem] py-5' : 'max-w-md py-[12vh]'}`}>
       <header className={user ? 'flex flex-wrap items-center justify-between gap-4' : ''}>
-        <h1><img src={logo} alt="GIACPE" className={user ? 'w-36' : 'mx-auto w-44'} /></h1>
-        {user && (
-          <div className="flex flex-wrap items-center gap-4">
-            <div>
-              <h2 className="text-sm">Mi sesión</h2>
-              <p className="text-xs text-muted">{user.email} · {user.roles.filter((role) => role.startsWith('ROLE_')).join(', ')}</p>
-            </div>
-            <NotificationCenter key={user.email} api={notifications} expire={expireSession} />
-            <details className="account-menu">
-              <summary>Menú</summary>
-              <nav aria-label="Menú de cuenta">
-                {canViewCases && <NavLink to="/archivo">Archivo de casos</NavLink>}
-                {pathname === '/archivo' && <NavLink to="/">Consola</NavLink>}
-                {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
-                <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
-              </nav>
-            </details>
+        <h1>{user ? <Link to="/"><img src={logo} alt="GIACPE" className="w-36" /></Link>
+          : <img src={logo} alt="GIACPE" className="mx-auto w-44" />}</h1>
+        {user && <div className="session-controls">
+          <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
+          <div className="min-w-0">
+            <h2 className="text-sm">Mi sesión</h2>
+            <p className="text-sm text-muted">{user.email}</p>
           </div>
-        )}
+          <NotificationCenter key={user.email} api={notifications} expire={expireSession} />
+        </div>}
       </header>
-      {canViewFacility && <nav aria-label="Recinto" className="facility-actions">
-        <NavLink to="/">Consola</NavLink>
-        <NavLink to="/zonas">Zonas</NavLink>
-        <NavLink to="/camaras">Cámaras</NavLink>
-        {canEditFacility && <NavLink to="/planos">Planos</NavLink>}
-        <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
+      {canViewCases && <nav aria-label="Principal" className="main-nav">
+        <NavLink to="/" end>{canViewFacility ? 'Consola' : 'Mis incidencias'}</NavLink>
+        {canViewFacility && <>
+          <NavLink to="/zonas">Zonas</NavLink>
+          <NavLink to="/camaras">Cámaras</NavLink>
+          {canEditFacility && <NavLink to="/planos">Planos</NavLink>}
+          <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
+        </>}
+        <NavLink to="/archivo">Archivo de casos</NavLink>
+        {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
       </nav>}
       {user && !canViewCases && <p role="alert">Tu cuenta no tiene acceso a la consola.</p>}
       {canViewCases && state?.denied && <p role="alert">No tienes permiso para acceder a esa sección.</p>}

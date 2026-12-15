@@ -8,10 +8,16 @@ export type CaseHistory = {
   entries: HistoryEntry[];
 };
 
+export type CaseRow = {
+  id: string; type: 'ALERT' | 'INCIDENT'; status: 'DISCARDED' | 'RESOLVED';
+  detectedAt: string; detectionType: string; maxPriority: 'LOW' | 'MEDIUM' | 'HIGH';
+  archivedAt: string | null;
+};
+export type ArchiveFilters = Partial<Record<'type' | 'status' | 'priority' | 'detectionType' | 'from' | 'to', string>>;
+
 export interface ArchivePort {
-  list(kind: Kind): Promise<{ id: string }[]>;
+  list(collection: 'archived' | 'archive-candidates', filters: ArchiveFilters): Promise<CaseRow[]>;
   history(kind: Kind, id: string): Promise<CaseHistory>;
-  status(kind: Kind, id: string): Promise<string>;
   archive(kind: Kind, id: string): Promise<void>;
 }
 

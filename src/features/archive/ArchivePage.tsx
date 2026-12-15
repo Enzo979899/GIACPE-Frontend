@@ -1,80 +1,133 @@
 import { useCallback, useState } from 'react';
 import { Button } from '../../shared/ui/Button.tsx';
+import { Panel } from '../../shared/ui/Panel.tsx';
 import { useRecords } from '../../shared/useRecords.ts';
 import { HistoryEntries } from '../incidents/IncidentHistory.tsx';
-import { incidentId as normalizeId } from '../incidents/report.ts';
-import { eligible, type ArchivePort, type Kind } from './archive.ts';
+import { priorities, types, tones, validRange } from '../operations/activeAttention.ts';
+import { eligible, type ArchiveFilters, type ArchivePort, type CaseRow, type Kind } from './archive.ts';
 
 type Props = { api: ArchivePort; admin: boolean; expire: () => void };
-const names = { incidents: 'Incidencias', alerts: 'Alertas' };
+const statuses = { RESOLVED: 'Resuelta', DISCARDED: 'Descartada' };
 
 export function ArchivePage({ central, ...props }: Props & { central: boolean }) {
-  const [kind, setKind] = useState<Kind>('incidents');
-  return <section className="space-y-4 rounded-lg border border-line bg-surface p-4">
-    <h2 className="text-xl">Archivo de casos</h2>
-    {central && <div className="flex gap-2">
-      {(['incidents', 'alerts'] as const).map(value =>
-        <Button key={value} aria-pressed={kind === value} onClick={() => setKind(value)}
-          variant={kind === value ? 'primary' : 'secondary'}>{names[value]}</Button>)}
-    </div>}
-    <Collection key={kind} kind={kind} {...props} />
-  </section>;
-}
-
-function Collection({ kind, ...props }: Props & { kind: Kind }) {
   const { api, admin, expire } = props;
-  const [value, setValue] = useState('');
-  const [selected, select] = useState('');
-  const load = useCallback(() => api.list(kind), [api, kind]);
-  const { data, loading, loadError, reload } = useRecords(load, expire);
-  const id = normalizeId(value);
-  return <>
-    {admin && <form className="grid gap-3" onSubmit={event => {
-      event.preventDefault();
-      if (id) select(id);
-    }}>
-      <label className="grid gap-2">UUID de la {kind === 'alerts' ? 'alerta descartada' : 'incidencia resuelta'}
-        <input value={value} onChange={event => { setValue(event.target.value); select(''); }} />
-      </label>
-      {value && !id && <p>Introduce un UUID válido.</p>}
-      <Button type="submit" disabled={!id}>Revisar antes de archivar</Button>
-    </form>}
-    {selected && <CasePanel key={selected} {...props} kind={kind} id={selected} refresh={reload} close={() => select('')} />}
-    <h3>{names[kind]} archivadas</h3>
-    {loading ? <p role="status">Consultando archivo…</p> : loadError ? <>
-      <p role="alert">No se pudo consultar el archivo.</p>
-      <Button onClick={reload}>Reintentar</Button>
-    </> : data?.length ? <ul className="grid gap-2">
-      {data.map(item => <li key={item.id}>
-        <Button variant="secondary" className="max-w-full" onClick={() => { setValue(''); select(item.id); }}>
-          Ver historial · {item.id}
-        </Button>
-      </li>)}
-    </ul> : <p>Sin registros archivados.</p>}
-  </>;
-}
-
-function CasePanel({ api, kind, admin, id, expire, refresh, close }: Props & {
-  kind: Kind; id: string; refresh: () => void; close: () => void;
-}) {
+  const [filters, setFilters] = useState<ArchiveFilters>({});
+  const [invalid, setInvalid] = useState(false);
+  const [selected, select] = useState<CaseRow>();
+  const [archiving, setArchiving] = useState(false);
   const load = useCallback(async () => {
-    const history = await api.history(kind, id);
-    const allowed = admin && !history.archivedAt && eligible(kind, await api.status(kind, id));
-    return { history, allowed };
-  }, [admin, api, id, kind]);
-  const { data, loading, loadError, busy, error, notice, reload, save } = useRecords(load, expire);
+    const query = central ? filters : { ...filters, type: 'INCIDENT' };
+    const [archived, candidates] = await Promise.all([
+      api.list('archived', query), admin ? api.list('archive-candidates', query) : [],
+    ]);
+    return { archived, candidates };
+  }, [api, admin, central, filters]);
+  const records = useRecords(load, expire);
 
-  async function archive() {
-    const saved = await save(() => api.archive(kind, id), current => ({ ...current, allowed: false }),
-      'Caso archivado correctamente.', 'El caso debe estar descartado o resuelto para poder archivarlo.');
-    if (saved) {
-      refresh();
-      reload();
+  async function archive(kind: Kind, id: string) {
+    setArchiving(true);
+    try {
+      await api.archive(kind, id);
+      records.reload();
+    } finally {
+      setArchiving(false);
     }
   }
 
-  return <article className="grid gap-3 rounded-md border border-line bg-ink p-4 text-sm">
-    <Button variant="secondary" disabled={busy} onClick={close}>Cerrar detalle</Button>
+  function applyFilters(next: ArchiveFilters) {
+    const valid = validRange(next);
+    setInvalid(!valid);
+    if (!valid) return;
+    select(undefined);
+    setFilters(next);
+    records.reload();
+  }
+
+  function list(title: string, rows: CaseRow[], candidate = false) {
+    return <section className="min-w-0 space-y-3">
+      <h3>{title} · {rows.length}</h3>
+      {!rows.length && <p className="text-muted">Sin casos para estos filtros.</p>}
+      <ul className="facility-list">
+        {rows.map(row => <li key={row.type + row.id}>
+          <button type="button" disabled={archiving}
+            className="flex w-full flex-wrap items-center justify-between gap-3 text-left enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+            onClick={() => {
+              select(row);
+              requestAnimationFrame(() => document.getElementById('case-detail')?.focus());
+            }}>
+            <span className="grid gap-1">
+              <strong>{types[row.type]} · {row.detectionType}</strong>
+              <span>{statuses[row.status]} · <span className={tones[row.maxPriority]}>Prioridad {priorities[row.maxPriority]}</span></span>
+              <time className="text-sm text-muted" dateTime={row.detectedAt}>{new Date(row.detectedAt).toLocaleString('es-ES')}</time>
+            </span>
+            <span className={'rounded-md border px-3 py-2 text-sm font-semibold ' + (candidate
+              ? 'border-mint bg-mint text-ink' : 'border-control text-mint')}>
+              {candidate ? 'Revisar antes de archivar' : 'Ver historial'}
+            </span>
+          </button>
+        </li>)}
+      </ul>
+    </section>;
+  }
+
+  return <Panel>
+    <h2>Archivo de casos</h2>
+    <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={event => {
+      event.preventDefault();
+      applyFilters(Object.fromEntries(new FormData(event.currentTarget)) as ArchiveFilters);
+    }} onReset={() => applyFilters({})}>
+      <label>Detección desde<input type="datetime-local" name="from" /></label>
+      <label>Hasta (sin incluir)<input type="datetime-local" name="to" /></label>
+      <label>Tipo de detección<input name="detectionType" placeholder="Ej. SMOKE" /></label>
+      {central && <label>Tipo de caso<select name="type">
+        <option value="">Todos</option><option value="ALERT">Alerta</option><option value="INCIDENT">Incidencia</option>
+      </select></label>}
+      <label>Estado<select name="status" aria-label="Estado">
+        <option value="">Todos</option>{central && <option value="DISCARDED">Descartada</option>}<option value="RESOLVED">Resuelta</option>
+      </select></label>
+      <label>Prioridad máxima<select name="priority">
+        <option value="">Todas</option>
+        {Object.entries(priorities).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <div className="facility-actions col-span-full">
+        <Button type="reset" variant="secondary" disabled={archiving}>Limpiar filtros</Button>
+        <Button type="submit" disabled={archiving}>Aplicar filtros</Button>
+      </div>
+    </form>
+    {invalid && <p role="alert">La fecha final debe ser posterior a la inicial.</p>}
+    {selected && <CasePanel key={selected.type + selected.id} {...props} row={selected}
+      kind={selected.type === 'ALERT' ? 'alerts' : 'incidents'} id={selected.id}
+      admin={admin && !selected.archivedAt} archive={archive} close={() => select(undefined)} />}
+    {records.loading ? <p role="status">Consultando archivo…</p> : records.loadError || !records.data ?
+      <p role="alert">No se pudo consultar el archivo. <Button onClick={records.reload}>Reintentar</Button></p> :
+      <div className={admin ? 'grid gap-6 lg:grid-cols-2' : ''}>
+        {list('Casos archivados', records.data.archived)}
+        {admin && list('Disponibles para archivar', records.data.candidates, true)}
+      </div>}
+  </Panel>;
+}
+
+function CasePanel({ api, kind, admin, id, row, expire, archive, close }: Props & {
+  kind: Kind; id: string; row: CaseRow; archive: ArchivePort['archive']; close: () => void;
+}) {
+  const load = useCallback(async () => {
+    const history = await api.history(kind, id);
+    const allowed = admin && !history.archivedAt && eligible(kind, row.status);
+    return { history, allowed };
+  }, [admin, api, id, kind, row.status]);
+  const { data, loading, loadError, busy, error, notice, reload, save } = useRecords(load, expire);
+
+  async function confirmArchive() {
+    const saved = await save(() => archive(kind, id), current => ({ ...current, allowed: false }),
+      'Caso archivado correctamente.', 'El caso debe estar descartado o resuelto para poder archivarlo.');
+    if (saved) reload();
+  }
+
+  return <article id="case-detail" tabIndex={-1} className="grid gap-3 rounded-md border border-line bg-ink p-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h3>{types[row.type]} · {row.detectionType} · {new Date(row.detectedAt).toLocaleString('es-ES')}</h3>
+      <Button variant="secondary" disabled={busy} onClick={close}>Cerrar detalle</Button>
+    </div>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {loading ? <p role="status">Cargando historial…</p> : loadError || !data ? <>
@@ -86,7 +139,7 @@ function CasePanel({ api, kind, admin, id, expire, refresh, close }: Props & {
       {data.history.archivedAt ? <p className="text-mint">Archivado el {new Date(data.history.archivedAt).toLocaleString('es-ES')}</p>
         : data.allowed ? <>
           <p>El caso dejará de aparecer en las listas ordinarias. Se conservarán el historial y sus referencias.</p>
-          <Button disabled={busy} onClick={archive}>Confirmar archivo</Button>
+          <Button className="justify-self-end" disabled={busy} onClick={confirmArchive}>Confirmar archivo</Button>
         </> : <p>Este caso no se puede archivar.</p>}
       <HistoryEntries entries={data.history.entries} />
     </>}
