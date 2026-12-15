@@ -306,3 +306,107 @@ test('tracking retries independently and refreshes after activation', async ({ p
   await page.getByText('Activar intervención').click();
   await expect(page.getByLabel('Seguimiento de incidencia')).toContainText('Intervención activada');
 });
+
+test.describe('incident resolution', () => {
+  const active = { ...incident, status: 'IN_PROGRESS', responsibleOfficerId: 'one', alertId: alert.id };
+  const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
+    details: { resolutionRequestId: 'r1', description: 'Intervención', reason: 'Alta' } };
+
+  async function open(page: Page) {
+    await page.route(list, route => route.fulfill({ json: [active] }));
+    await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+    await page.goto('/');
+    await page.locator('#attention').getByRole('button', { name: /case0001/ }).click();
+    await page.getByText('Resolución de incidencia').click();
+    return page.getByRole('region', { name: 'Resolución', exact: true });
+  }
+
+  test('officer resubmits after rejection and cannot duplicate the pending request', async ({ page }) => {
+    await session(page, 'ROLE_FIELD_OFFICER');
+    await page.setViewportSize({ width: 320, height: 640 });
+    const entries = [submission, { ...submission, type: 'RESOLUTION_REQUEST_REJECTED' }];
+    await page.route(historyUrl, r => r.fulfill({ json: { entries } }));
+    await page.route('**/api/incidents/case0001/resolution-requests', r => {
+      expect(r.request().postDataJSON()).toEqual({ description: 'Intervención', reason: 'Alta' });
+      entries.push(submission);
+      return r.fulfill({ status: 201, json: submission.details });
+    });
+    const panel = await open(page);
+    await panel.getByText('Solicitar resolución').click();
+    await panel.getByLabel('Descripción de la intervención').fill('Intervención');
+    await expect(panel.getByText('Confirmar envío')).toBeDisabled();
+    await panel.getByLabel('Motivo').fill(' Alta ');
+    await panel.getByText('Confirmar envío').click();
+    await expect(panel).toContainText('Solicitud pendiente');
+    await expect(panel.getByText(/Solicitar resolución|Aprobar solicitud|Cierre excepcional/)).toHaveCount(0);
+  });
+
+  for (const [label, confirm, path] of [
+    ['Aprobar solicitud', 'Confirmar aprobación', 'resolution-requests/r1/approval'],
+    ['Rechazar solicitud', 'Confirmar rechazo', 'resolution-requests/r1/rejection'],
+    ['Cierre excepcional', 'Confirmar cierre', 'exceptional-closure'],
+  ]) test(label, async ({ page }) => {
+    let done = false;
+    await page.route(historyUrl, r => r.fulfill({ json: { entries: done ? [] : [submission] } }));
+    await page.route('**/api/incidents/case0001/' + path, r => {
+      expect(r.request().method()).toBe('POST');
+      expect(r.request().headers()['x-csrf']).toBe('test');
+      if (!path.endsWith('approval')) expect(r.request().postDataJSON()).toEqual({ reason: 'Justificación' });
+      done = true;
+      return r.fulfill({ status: 204 });
+    });
+    const panel = await open(page);
+    await panel.getByText(label).click();
+    if (!path.endsWith('approval')) {
+      await panel.getByLabel('Motivo').fill('   ');
+      await expect(panel.getByText(confirm)).toBeDisabled();
+      await panel.getByLabel('Motivo').fill('Justificación');
+    }
+    await panel.getByText(confirm).click();
+    if (path.endsWith('rejection')) await expect(panel).toContainText('Sin solicitudes pendientes');
+    else await expect(page.getByText(/resuelta. Informe humano pendiente/)).toBeVisible();
+  });
+
+  test('failed submission preserves the draft for retry', async ({ page }) => {
+    await session(page, 'ROLE_FIELD_OFFICER');
+    await page.route(historyUrl, r => r.fulfill({ json: { entries: [] } }));
+    await page.route('**/api/incidents/case0001/resolution-requests', r => r.fulfill({ status: 503 }));
+    const panel = await open(page);
+    await panel.getByText('Solicitar resolución').click();
+    await panel.getByLabel('Descripción de la intervención').fill('Atención');
+    await panel.getByLabel('Motivo').fill('Alta');
+    await panel.getByText('Confirmar envío').click();
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await expect(panel.getByLabel('Descripción de la intervención')).toHaveValue('Atención');
+    await expect(panel.getByLabel('Motivo')).toHaveValue('Alta');
+  });
+
+  test('denied exceptional closure keeps the request pending', async ({ page }) => {
+    await page.route(historyUrl, r => r.fulfill({ json: { entries: [submission] } }));
+    await page.route('**/api/incidents/case0001/exceptional-closure', r => r.fulfill({ status: 403 }));
+    const panel = await open(page);
+    await panel.getByText('Cierre excepcional').click();
+    await panel.getByLabel('Motivo').fill('Justificación');
+    await panel.getByText('Confirmar cierre').click();
+    await expect(panel.getByRole('alert')).toContainText('No tienes permiso');
+    await expect(panel).toContainText('Solicitud pendiente');
+  });
+
+  for (const change of ['Reasignar', 'Retirar asignación']) test(change + ' refreshes requests', async ({ page }) => {
+    const entries = [submission];
+    await page.route(historyUrl, r => r.fulfill({ json: { entries } }));
+    await page.route('**/api/incidents/case0001', r => r.fulfill({ json: active }));
+    await page.route('**/api/users/field-officers', r => r.fulfill({ json: [{ id: 'two', name: 'Luis' }] }));
+    await page.route('**/api/incidents/case0001/assignment', r => {
+      entries.push({ ...submission, type: 'RESOLUTION_REQUEST_CANCELLED' });
+      return r.fulfill({ json: { ...active, responsibleOfficerId: change === 'Reasignar' ? 'two' : null } });
+    });
+    const panel = await open(page);
+    await expect(panel).toContainText('Solicitud pendiente');
+    await page.getByText('Gestionar incidencia').click();
+    if (change === 'Reasignar') await page.getByLabel('Efectivo responsable').selectOption('two');
+    await page.getByText(change, { exact: true }).click();
+    await page.getByText('Confirmar cambio').click();
+    await expect(panel).toContainText('Sin solicitudes pendientes');
+  });
+});

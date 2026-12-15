@@ -5,6 +5,16 @@ import type { Incident, IncidentPort } from './incidents.ts';
 const path = (id: string) => '/api/incidents/' + encodeURIComponent(id);
 
 export const incidentApi: IncidentPort = {
+  resolve(id, command) {
+    const requests = path(id) + '/resolution-requests';
+    switch (command.action) {
+      case 'submit': return write('POST', requests, { description: command.description, reason: command.reason });
+      case 'exceptional': return write('POST', path(id) + '/exceptional-closure', { reason: command.reason });
+      case 'approval': return write('POST', requests + '/' + encodeURIComponent(command.requestId) + '/approval');
+      case 'rejection': return write('POST', requests + '/' + encodeURIComponent(command.requestId) + '/rejection',
+        { reason: command.reason });
+    }
+  },
   history: id => readJson(path(id) + '/history'),
   detail: id => readJson<Incident>(path(id)),
   officers: primaryZonesApi.listOfficers,

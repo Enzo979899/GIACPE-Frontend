@@ -1,3 +1,4 @@
+import { ResolutionPanel } from '../incidents/ResolutionPanel.tsx';
 import { IncidentHistory } from '../incidents/IncidentHistory.tsx';
 import { IncidentPanel } from '../incidents/IncidentPanel.tsx';
 import type { IncidentPort } from '../incidents/incidents.ts';
@@ -35,6 +36,8 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
+  const [resolutionRevision, updateResolution] = useState(0);
+  const [closedId, setClosedId] = useState<string>();
   const [historyRevision, updateHistory] = useState(0);
   const [managing, manage] = useState<string>();
   const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
@@ -88,10 +91,22 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
     {central && 'type' in item && item.type === 'INCIDENT' && (managing === item.id
       ? <IncidentPanel key={item.id} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
+          updateResolution(value => value + 1);
           updateHistory(value => value + 1);
           feed.reload();
         }} />
       : <Button onClick={() => manage(item.id)}>Gestionar incidencia</Button>)}
+    {'type' in item && item.type === 'INCIDENT' && (central || item.status === 'IN_PROGRESS') &&
+      <ResolutionPanel key={'resolution-' + item.id} id={item.id} api={incidents} expire={onExpired}
+        central={central} inProgress={item.status === 'IN_PROGRESS'} revision={resolutionRevision}
+        refresh={closed => {
+          if (closed) {
+            setClosedId(item.id);
+            select();
+          }
+          updateHistory(value => value + 1);
+          feed.reload();
+        }} />}
     {'type' in item && item.type === 'INCIDENT' &&
       <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={historyRevision} />}
     {central && 'type' in item && item.type === 'ALERT' &&
@@ -105,6 +120,10 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {closedId && <p role="status" className="text-mint">
+        Incidencia {closedId} resuelta. Informe humano pendiente.
+        <Button variant="secondary" onClick={() => setClosedId(undefined)}>Entendido</Button>
+      </p>}
       <Overview feed={feed} central={central} show={(next, showReports) => {
         change(next, showReports);
         document.getElementById('attention')?.focus();

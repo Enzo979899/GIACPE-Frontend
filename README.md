@@ -98,3 +98,19 @@ del servidor. Los eventos de IA muestran detección y recepción en hora local.
 Se distinguen los eventos recuperados y las interrupciones de comunicación.
 Pulsa Actualizar seguimiento para consultar novedades. La cronología abierta
 se recarga también al gestionar la intervención o cambiar el responsable.
+
+## Resolución de incidencias
+
+Abre Resolución de incidencia en el detalle de Atención activa. El efectivo
+responsable puede describir la intervención, indicar el motivo y confirmar
+el envío cuando la incidencia está en curso y no hay una solicitud pendiente.
+
+La central puede aprobar la solicitud o justificar su rechazo, que permite
+presentar otra. El cierre excepcional exige un motivo y un permiso que el
+servidor verifica al confirmar. Tanto la aprobación como el cierre excepcional
+resuelven la incidencia y dejan el informe humano pendiente.
+
+La vista identifica la solicitud pendiente por los eventos del historial.
+Pulsa Actualizar solicitudes para consultar decisiones de otros usuarios.
+La vista abierta se actualiza al gestionar la incidencia, incluida la
+cancelación de la solicitud por retirada o reasignación del responsable.
