@@ -1,3 +1,4 @@
+import type { HumanReport } from './report.ts';
 import { readJson, write } from '../../shared/http/client.ts';
 import { primaryZonesApi } from '../users/primaryZonesApi.ts';
 import type { Incident, IncidentPort } from './incidents.ts';
@@ -5,6 +6,8 @@ import type { Incident, IncidentPort } from './incidents.ts';
 const path = (id: string) => '/api/incidents/' + encodeURIComponent(id);
 
 export const incidentApi: IncidentPort = {
+  report: id => readJson<HumanReport>(path(id) + '/report'),
+  completeReport: (id, content) => write<HumanReport>('PUT', path(id) + '/report', { content }),
   resolve(id, command) {
     const requests = path(id) + '/resolution-requests';
     switch (command.action) {

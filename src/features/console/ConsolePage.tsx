@@ -1,3 +1,4 @@
+import { ReportLookup, ReportPanel } from '../incidents/ReportPanel.tsx';
 import type { EvidencePort } from '../evidence/evidence.ts';
 import { EvidencePanel } from '../evidence/EvidencePanel.tsx';
 import { ResolutionPanel } from '../incidents/ResolutionPanel.tsx';
@@ -44,6 +45,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const [historyRevision, updateHistory] = useState(0);
   const [managing, manage] = useState<string>();
   const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
+  const [reportId, setReportId] = useState<string>();
   const [reports, setReports] = useState(false);
   const entries = feed.list.data ?? [];
   const pending = feed.summary.data?.pendingReports ?? [];
@@ -71,6 +73,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     ...names, cameras: Object.fromEntries(Object.entries(names.cameras).filter(([id]) => availableCameras.has(id))),
   } : names;
   function select(next?: typeof context) {
+    setReportId(undefined);
     manage(undefined);
     setActive(undefined);
     setContext(next);
@@ -88,6 +91,11 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     setHidePlan(false);
     manage(undefined);
     setActive(keyOf(next));
+    setReportId('incidentId' in next ? next.incidentId : undefined);
+    if ('incidentId' in next) {
+      requestAnimationFrame(() => document.getElementById('human-report')?.focus());
+      return;
+    }
     requestAnimationFrame(() => document.getElementById('operational-detail')?.focus());
   }
   const detail = item && <div tabIndex={-1} id="operational-detail">
@@ -133,6 +141,16 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
         change(next, showReports);
         document.getElementById('attention')?.focus();
       }} />
+      {central && reports && <ReportLookup open={id => {
+        select();
+        setReportId(id);
+        requestAnimationFrame(() => document.getElementById('human-report')?.focus());
+      }} />}
+      {central && reportId && <ReportPanel key={reportId} id={reportId} api={incidents} expire={onExpired}
+        close={() => select()} refresh={() => {
+          if (closedId === reportId) setClosedId(undefined);
+          feed.reload();
+        }} />}
       {central && (reviewing
         ? <ReviewPanel evidence={evidence} key={reviewing.revision} initial={reviewing.id} api={review} names={names}
             expire={onExpired} refresh={feed.reload} close={() => setReviewing(undefined)} />

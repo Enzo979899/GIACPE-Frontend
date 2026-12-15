@@ -123,3 +123,14 @@ La vista identifica la solicitud pendiente por los eventos del historial.
 Pulsa Actualizar solicitudes para consultar decisiones de otros usuarios.
 La vista abierta se actualiza al gestionar la incidencia, incluida la
 cancelación de la solicitud por retirada o reasignación del responsable.
+
+### Informe humano de una incidencia resuelta
+
+En **Informes pendientes**, central puede seleccionar una incidencia o consultar
+su UUID completo, incluso después de completar el informe. El detalle muestra
+el estado documental y permite abrir el seguimiento de la misma incidencia.
+
+Revisa el texto antes de confirmar. El informe es definitivo y conserva la
+resolución y la prioridad histórica. Si el envío falla, el borrador permanece
+mientras sigas en el panel. Ante un conflicto, pulsa **Actualizar informe**
+para consultar la versión registrada. El servidor valida la autorización.

@@ -1,0 +1,13 @@
+export type HumanReport = { incidentId: string; alertId: string } & (
+  | { status: 'PENDING'; content: null; authorId: null; completedAt: null }
+  | { status: 'COMPLETED'; content: string; authorId: string; completedAt: string }
+);
+
+export function reportContent(draft: string) {
+  return draft.includes('\0') ? '' : draft.trim();
+}
+
+export function incidentId(value: string) {
+  const id = value.trim().toLowerCase();
+  return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(id) ? id : '';
+}

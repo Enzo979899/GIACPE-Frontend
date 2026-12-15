@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { test, expect, type Page } from '@playwright/test';
 
 const location = { cameraId: 'c', zoneId: 'z', detectedAt: '2026-01-10T12:00:00Z' };
@@ -493,4 +494,87 @@ test('incident clip loads in the native player and closes on refresh', async ({ 
   await expect(page.locator('video')).toHaveJSProperty('videoWidth', 300);
   await page.getByText('Actualizar evidencias').click();
   await expect(page.locator('video')).toHaveCount(0);
+});
+
+const reportUrl = '**/api/incidents/case0001/report';
+const pendingReport = { incidentId: incident.id, alertId: alert.id, status: 'PENDING',
+  content: null, authorId: null, completedAt: null };
+const completedReport = { ...pendingReport, status: 'COMPLETED', content: 'Intervención finalizada',
+  authorId: 'central1', completedAt: '2026-01-10T13:00:00Z' };
+
+async function openReport(page: Page) {
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Informes pendientes/ }).click();
+  await page.getByRole('button', { name: /Informe ·/ }).click();
+}
+
+test('central completes a report and retains its timeline after the summary refresh', async ({ page }) => {
+  let saved = false;
+  await page.route(reportUrl, route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: pendingReport });
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().headers()['x-csrf']).toBe('test');
+    expect(route.request().postDataJSON()).toEqual({ content: completedReport.content });
+    saved = true;
+    return route.fulfill({ json: completedReport });
+  });
+  await page.route('**/api/incidents/case0001/history', route => route.fulfill({ json: { entries: [{
+    source: saved ? 'AUDIT' : 'DETECTION', type: saved ? 'INCIDENT_REPORT_COMPLETED' : 'INICIO',
+    occurredAt: completedReport.completedAt, details: {},
+  }] } }));
+  await openReport(page);
+  await page.getByText('Ver seguimiento').click();
+  await expect(page.getByText('Detección IA · Inicio')).toBeVisible();
+  await page.route(summary, route => route.fulfill({ json: {
+    pendingAlerts: 1, activeIncidents: 1, pendingHumanReports: 0, pendingReports: [],
+  } }));
+  const submit = page.getByText('Completar informe');
+  await page.getByLabel('Contenido del informe').fill('   ');
+  await expect(submit).toBeDisabled();
+  await page.getByLabel('Contenido del informe').fill('  ' + completedReport.content);
+  await submit.click();
+  await page.getByText('Volver a editar').click();
+  await submit.click();
+  await page.getByText('Confirmar informe').click();
+  await expect(page.getByRole('button', { name: /Informe ·/ })).toHaveCount(0);
+  await expect(page.getByText('Operación · Informe completado')).toBeVisible();
+  await expect(page.getByText(completedReport.content)).toBeVisible();
+  await expect(submit).toHaveCount(0);
+});
+
+for (const status of [403, 409]) {
+  test('preserves the report draft after HTTP ' + status, async ({ page }) => {
+    await page.route(reportUrl, route => route.request().method() === 'GET'
+      ? route.fulfill({ json: pendingReport }) : route.fulfill({ status }));
+    await openReport(page);
+    const draft = page.getByLabel('Contenido del informe');
+    await draft.fill('Borrador');
+    await page.getByText('Completar informe').click();
+    await page.getByText('Confirmar informe').click();
+    await expect(page.locator('#human-report').getByRole('alert')).toContainText(status === 403 ? 'permiso' : 'cambiado');
+    await expect(draft).toHaveValue('Borrador');
+    if (status === 409) {
+      await page.route(reportUrl, route => route.fulfill({ json: completedReport }));
+      await page.getByText('Actualizar informe').click();
+      await expect(page.getByText(completedReport.content)).toBeVisible();
+    }
+  });
+}
+
+test('looks up a completed report on mobile after a failed read', async ({ page }) => {
+  const id = 'aabbccdd-1234-4321-9999-012345678901';
+  const url = '**/api/incidents/' + id + '/report';
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(url, route => route.fulfill({ status: 404 }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Informes pendientes/ }).click();
+  await page.getByLabel('ID de incidencia resuelta').fill(id);
+  await page.getByText('Consultar informe').click();
+  await expect(page.getByText('Reintentar consulta')).toBeVisible();
+  await page.route(url, route => route.fulfill({ json: { ...completedReport, incidentId: id } }));
+  await page.getByText('Reintentar consulta').click();
+  await expect(page.getByText(/Autor · central1/)).toBeVisible();
+  await expect(page.getByText('Completar informe')).toHaveCount(0);
+  expect(await page.locator('html').evaluate(e => e.scrollWidth)).toBe(320);
 });
