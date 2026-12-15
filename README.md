@@ -46,6 +46,27 @@ Cada funcionalidad conserva sus validaciones, permisos y llamadas a puertos.
 Para probar la interfaz sin Spring, ejecuta
 `npm run test:e2e -- console.spec.ts facility.spec.ts users.spec.ts`.
 
+## Usuarios y recinto
+
+En **Usuarios**, desmarca **Cuenta habilitada**, guarda y revisa el correo
+y el rol antes de confirmar la desactivación. Cancelar restaura los valores
+de la cuenta. Al refrescar Atención activa, las intervenciones que hayan
+perdido su responsable aparecerán como **Sin asignar**.
+
+En **Zonas**, administración puede crear, editar y desactivar zonas.
+Reasigna o desactiva primero sus cámaras activas. En **Zona principal de
+efectivos**, administración y gestores pueden consultar, asignar, cambiar
+o retirar la zona de cada efectivo.
+
+En **Cámaras**, el administrador global puede editar la referencia técnica,
+el estado y la zona. La activación exige una zona activa y el seguimiento
+de detección puede impedir la desactivación. Los gestores tienen acceso de lectura.
+
+Pulsa **Configurar vídeo** en una cámara registrada para asociar o sustituir
+la referencia de un vídeo pregrabado (hasta 255 caracteres). **Retirar vídeo**
+elimina la asociación. El listado refleja la respuesta del servidor.
+La configuración solo guarda la referencia y no sube archivos.
+
 ## Atención activa
 
 La consola consulta el listado autorizado, el resumen y los marcadores por
