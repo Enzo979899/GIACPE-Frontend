@@ -103,7 +103,7 @@ function Requests({ id, api, central, inProgress, expire, refresh }: Props) {
   </>;
 }
 
-export function ResolutionPanel({ revision, ...props }: Props & { revision: number }) {
+export function ResolutionPanel({ revision, ...props }: Props & { revision: string | number }) {
   const [open, toggle] = useState(false);
   return <section aria-label="Resolución" className="mt-3 space-y-3 rounded-md border border-line bg-ink p-3 text-sm wrap-anywhere">
     <Button variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>Resolución de incidencia</Button>

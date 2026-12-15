@@ -215,6 +215,9 @@ test('reopening the active alert leaves the archive and restores the requested d
   await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
 });
 
+const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
+  details: { resolutionRequestId: 'r1', description: 'Intervención', reason: 'Alta' } };
+
 test.describe('incident management', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
@@ -262,6 +265,24 @@ test.describe('incident management', () => {
     await expect(panel).toContainText('En curso · Sin asignar');
     await expect(page.getByLabel('Detalle operativo')).toContainText('Responsable: Sin asignar');
     expect(methods).toEqual(['POST activation', 'POST assignment', 'PUT assignment', 'DELETE assignment']);
+  });
+
+  test('external removal invalidates an open confirmation and pending request', async ({ page }) => {
+    const data = { ...incident, status: 'IN_PROGRESS', alertId: alert.id, responsibleOfficerId: 'one' as string | null };
+    await page.route(list, route => route.fulfill({ json: [data] }));
+    await page.route('**/api/incidents/case0001', route => route.fulfill({ json: data }));
+    await page.route(historyUrl, route => route.fulfill({ json: {
+      entries: data.responsibleOfficerId ? [submission] : [],
+    } }));
+    const panel = await openIncident(page);
+    await panel.getByText('Retirar asignación').click();
+    await page.getByText('Resolución de incidencia').click();
+    await expect(page.getByText('Solicitud pendiente', { exact: true })).toBeVisible();
+    data.responsibleOfficerId = null;
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(panel).toContainText('En curso · Sin asignar');
+    await expect(panel.getByText('Confirmar cambio')).toHaveCount(0);
+    await expect(page.getByText('Sin solicitudes pendientes.')).toBeVisible();
   });
 
   test('a conflict reloads the assignment without repeating the command', async ({ page }) => {
@@ -329,8 +350,6 @@ test('tracking retries independently and refreshes after activation', async ({ p
 
 test.describe('incident resolution', () => {
   const active = { ...incident, status: 'IN_PROGRESS', responsibleOfficerId: 'one', alertId: alert.id };
-  const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
-    details: { resolutionRequestId: 'r1', description: 'Intervención', reason: 'Alta' } };
 
   async function open(page: Page) {
     await page.route(list, route => route.fulfill({ json: [active] }));

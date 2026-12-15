@@ -102,10 +102,12 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     }
     requestAnimationFrame(() => document.getElementById('operational-detail')?.focus());
   }
+  const intervention = item && 'type' in item && item.type === 'INCIDENT'
+    ? [item.id, item.status, item.responsibleOfficerId].join(':') : undefined;
   const detail = item && <div tabIndex={-1} id="operational-detail">
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
     {central && 'type' in item && item.type === 'INCIDENT' && (managing === item.id
-      ? <IncidentPanel key={item.id} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
+      ? <IncidentPanel key={intervention} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
           updateResolution(value => value + 1);
           updateHistory(value => value + 1);
           feed.reload();
@@ -113,7 +115,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
       : <Button onClick={() => manage(item.id)}>Gestionar incidencia</Button>)}
     {'type' in item && item.type === 'INCIDENT' && (central || item.status === 'IN_PROGRESS') &&
       <ResolutionPanel key={'resolution-' + item.id} id={item.id} api={incidents} expire={onExpired}
-        central={central} inProgress={item.status === 'IN_PROGRESS'} revision={resolutionRevision}
+        central={central} inProgress={item.status === 'IN_PROGRESS'} revision={intervention + ':' + resolutionRevision}
         refresh={closed => {
           if (closed) {
             setClosedId(item.id);
@@ -123,7 +125,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
           feed.reload();
         }} />}
     {'type' in item && item.type === 'INCIDENT' &&
-      <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={historyRevision} />}
+      <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={intervention + ':' + historyRevision} />}
     {'type' in item && item.type === 'INCIDENT' &&
       <EvidencePanel key={'evidence-' + item.id} api={evidence} source="incidents" id={item.id} expire={onExpired} />}
     {central && 'type' in item && item.type === 'ALERT' &&

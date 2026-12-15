@@ -44,7 +44,7 @@ export function HistoryEntries({ entries }: { entries: HistoryEntry[] }) {
   </>;
 }
 
-export function IncidentHistory({ revision, ...props }: Props & { revision: number }) {
+export function IncidentHistory({ revision, ...props }: Props & { revision: string | number }) {
   const [open, setOpen] = useState(false);
   return <section aria-label="Seguimiento de incidencia" className="mt-3 space-y-3 rounded-md border border-line bg-ink p-3 text-sm [overflow-wrap:anywhere]">
     <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
