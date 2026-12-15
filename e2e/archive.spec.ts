@@ -4,6 +4,7 @@ const id = '12345678-0000-4000-8000-123456789012';
 const archivedAt = '2026-03-01T10:00:00Z';
 
 async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN', archived = false) {
+  await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
   await page.route('**/api/auth/me', route => route.fulfill({ json: { email: 'user@example.test', roles: [role] } }));
   await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
   await page.route('**/api/*?archived=true', route => route.fulfill({ json: archived ? [{ id }] : [] }));

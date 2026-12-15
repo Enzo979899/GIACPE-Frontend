@@ -1,3 +1,5 @@
+import { NotificationCenter } from './features/notifications/NotificationCenter.tsx';
+import type { NotificationPort } from './features/notifications/notifications.ts';
 import { ArchivePage } from './features/archive/ArchivePage.tsx';
 import type { ArchivePort } from './features/archive/archive.ts';
 import type { EvidencePort } from './features/evidence/evidence.ts';
@@ -22,11 +24,12 @@ import { Login } from './features/auth/Login.tsx';
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ archive, evidence, incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
+export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
   archive: ArchivePort;
   evidence: EvidencePort;
   incidents: IncidentPort;
   review: ReviewPort;
+  notifications: NotificationPort;
   attention: AttentionPort;
   plans: FloorPlansPort;
   session: SessionPort; zones: ZonesPort; cameras: CamerasPort; users: UsersPort; primaryZones: PrimaryZonesPort;
@@ -97,6 +100,7 @@ export function App({ archive, evidence, incidents, review, attention, plans, se
               <h2 className="text-sm">Mi sesión</h2>
               <p className="text-xs text-muted">{user.email} · {user.roles.filter((role) => role.startsWith('ROLE_')).join(', ')}</p>
             </div>
+            <NotificationCenter key={user.email} api={notifications} expire={expireSession} />
             <details className="account-menu">
               <summary>Menú</summary>
               <nav aria-label="Menú de cuenta">

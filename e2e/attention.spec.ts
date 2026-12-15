@@ -13,6 +13,7 @@ async function session(page: Page, role: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
   await session(page, 'ROLE_MANAGER');
   await page.route(list, route => route.fulfill({ json: [alert, incident] }));
   await page.route(summary, route => route.fulfill({ json: {

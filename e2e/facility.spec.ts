@@ -5,6 +5,7 @@ const activeZone = { id: 'north', name: 'Norte', status: 'ACTIVE' };
 const inactiveZone = { id: 'south', name: 'Sur', status: 'INACTIVE' };
 
 async function mockSession(page: Page, role: string) {
+  await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
   await page.route('**/api/auth/me', (route) => route.fulfill({
     json: { email: 'account@example.test', roles: [role] },
   }));

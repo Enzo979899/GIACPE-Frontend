@@ -4,6 +4,7 @@ const officerId = '4609beab-43b4-4a05-8b3a-3b9f4a5132cd';
 const officer = { id: officerId, name: 'Ana Ruiz', email: 'ana@example.test', role: 'FIELD_OFFICER' };
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
   await page.route('**/api/auth/csrf', (route) => route.fulfill({
     json: { headerName: 'X-CSRF-TOKEN', token: 'test-token' },
   }));
