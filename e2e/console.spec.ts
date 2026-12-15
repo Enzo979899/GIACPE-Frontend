@@ -165,3 +165,43 @@ test('console never requests the image of a plan withdrawn after listing floors'
   await expect(page.getByText('El plano ya no está publicado.')).toBeVisible();
   expect(requested).toBe(false);
 });
+
+test('restores a signed-in session and clears it after protected logout', async ({ page }) => {
+  let signedIn = false;
+  await page.route('**/api/auth/me', route => route.fulfill(signedIn
+    ? { json: { email: 'officer@example.test', roles: ['ROLE_FIELD_OFFICER'] } }
+    : { status: 401 }));
+  await page.route('**/api/auth/csrf', route => route.fulfill({
+    json: { headerName: 'X-CSRF-TOKEN', token: 'test-token' },
+  }));
+  for (const action of ['login', 'logout']) {
+    await page.route('**/api/auth/' + action, route => {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().headers()['x-csrf-token']).toBe('test-token');
+      signedIn = action === 'login';
+      return route.fulfill({ status: 204 });
+    });
+  }
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill('officer@example.test');
+  await page.getByLabel('Contraseña').fill('test-password');
+  await page.getByLabel('Contraseña').press('Enter');
+  await expect(page.getByText('Mi sesión')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/officer@example.test/)).toBeVisible();
+  await page.getByText('Menú', { exact: true }).click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.getByText('Sesión cerrada.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Contraseña')).toBeVisible();
+});
+
+test('denied restoration offers a retry without exposing protected views', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 403 }));
+  await page.goto('/usuarios');
+  await expect(page.getByRole('alert')).toContainText('Acceso denegado');
+  await expect(page.getByText('Mi sesión')).toHaveCount(0);
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 401 }));
+  await page.getByRole('button', { name: 'Volver a comprobar' }).click();
+  await expect(page.getByLabel('Contraseña')).toBeVisible();
+});

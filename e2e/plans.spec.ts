@@ -66,8 +66,15 @@ test('replacement requires fresh review and reports conflicts', async ({ page })
 });
 
 test('manager cannot open plan administration', async ({ page }) => {
+  await page.route('**/api/dashboard/summary', r => r.fulfill({ json: {
+    pendingAlerts: 0, activeIncidents: 0, pendingHumanReports: 0, pendingReports: [],
+  } }));
+  for (const path of ['dashboard/active-attention', 'map/markers', 'zones', 'cameras']) {
+    await page.route('**/api/' + path, r => r.fulfill({ json: [] }));
+  }
   await setup(page, 'ROLE_MANAGER');
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText('No tienes permiso para acceder a esa sección.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Planos' })).toHaveCount(0);
 });
 
