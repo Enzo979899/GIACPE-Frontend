@@ -153,3 +153,15 @@ Como administrador global, elige Alertas o Incidencias e introduce el UUID de un
 descartada o de una incidencia resuelta. Para una alerta confirmada, utiliza el UUID de
 su incidencia resuelta. Pulsa **Revisar antes de archivar**, comprueba el caso y selecciona
 **Confirmar archivo**. El archivo es lógico y conserva el historial y las referencias.
+
+### Administración de planos
+
+En **Planos**, el administrador global puede crear una planta y cargar una
+imagen PNG o JPEG de hasta 10 MB y 25 megapíxeles. La carga deja el plano
+sin asignar. Selecciona la planta de destino y el plano para ver la imagen
+y las posiciones registradas antes de publicar.
+
+Para sustituir un plano, revisa las cámaras y zonas y marca la confirmación.
+Las posiciones anteriores no se copian. Cambiar la selección exige repetir
+la revisión. El servidor puede impedir el cambio si hay cámaras o zonas
+activas en el plano actual o posiciones en conflicto con otra planta.
