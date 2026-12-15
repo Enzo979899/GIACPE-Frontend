@@ -165,3 +165,12 @@ Para sustituir un plano, revisa las cámaras y zonas y marca la confirmación.
 Las posiciones anteriores no se copian. Cambiar la selección exige repetir
 la revisión. El servidor puede impedir el cambio si hay cámaras o zonas
 activas en el plano actual o posiciones en conflicto con otra planta.
+
+En **Editar posiciones**, elige un plano y una cámara o zona. Toca la imagen
+o introduce los porcentajes de X (hacia la derecha) e Y (hacia abajo) desde
+la esquina superior izquierda. Con el foco en el plano, Intro centra el punto.
+Comprueba el punto menta y pulsa **Guardar posición**. Cada cambio se guarda
+por separado y conserva su ubicación proporcional al redimensionar la imagen.
+El servidor audita los cambios y evita duplicar un elemento en planos activos.
+
+Al volver a **Planos**, revisa de nuevo las posiciones antes de sustituir un plano.

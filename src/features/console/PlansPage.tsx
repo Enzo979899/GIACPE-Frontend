@@ -1,3 +1,4 @@
+import { PositionEditor, type Catalogs } from './PositionEditor.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HttpError } from '../../shared/errors.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -8,7 +9,8 @@ import { imageError, type FloorPlansPort, type Plan } from './floorPlans.ts';
 
 type Props = { api: FloorPlansPort; onExpired: () => void };
 
-export function PlansPage({ api, onExpired }: Props) {
+export function PlansPage({ api, onExpired, cameras, zones }: Props & Catalogs) {
+  const [editing, setEditing] = useState(false);
   const load = useCallback(() => Promise.all([api.floors(), api.list()]), [api]);
   const records = useRecords(load, onExpired);
   const [floors = [], plans = []] = records.data ?? [];
@@ -45,12 +47,17 @@ export function PlansPage({ api, onExpired }: Props) {
     }
   }
 
+  if (editing) return <PositionEditor api={api} cameras={cameras} zones={zones} plans={plans}
+    onExpired={onExpired} close={() => { setEditing(false); records.reload(); }} />;
+
   return <Panel>
     <h2>Planos del recinto</h2>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {records.loadError && <p role="alert">No se pudieron consultar las plantas y los planos.</p>}
     <Button variant="secondary" disabled={busy || records.loading} onClick={records.reload}>Actualizar datos</Button>
+    <Button className="ms-2" disabled={busy || records.loading || records.loadError || !plans.length}
+      onClick={() => { setNotice(''); setError(''); setEditing(true); }}>Editar posiciones</Button>
     {records.loading && <p role="status">Consultando planos…</p>}
     <fieldset disabled={busy || records.loading || records.loadError} className="grid min-w-0 gap-6 lg:grid-cols-2">
       <div className="grid min-w-0 content-start gap-5">

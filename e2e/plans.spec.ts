@@ -84,3 +84,79 @@ test('reviewed replacement publishes the selected plan', async ({ page }) => {
   await expect(page.getByText('Plano publicado en Baja.')).toBeVisible();
   await expect(page.getByText('Sustituir plano')).toHaveCount(0);
 });
+
+async function edit(page: Page) {
+  await setup(page);
+  await page.route('**/api/cameras', r => r.fulfill({ json: [{ id: 'C1', technicalReference: 'Entrada' }] }));
+  await page.route('**/api/zones', r => r.fulfill({ json: [{ id: 'Z1', name: 'Patio' }] }));
+  await page.getByText('Editar posiciones').click();
+  await page.getByLabel('Plano para editar').selectOption('new');
+}
+
+test('repositions a camera proportionally across desktop and mobile', async ({ page }) => {
+  await edit(page);
+  await page.route('**/api/floor-plans/new/cameras/C1', r => {
+    const { x, y } = r.request().postDataJSON();
+    expect(r.request().method()).toBe('PUT');
+    expect(r.request().headers()['x-csrf']).toBe('test');
+    expect(x).toBeCloseTo(0.25, 2);
+    expect(y).toBeCloseTo(0.75, 2);
+    return r.fulfill({ json: { targetId: 'C1', x, y } });
+  });
+  const choice = page.getByLabel('Cámara o zona');
+  await choice.selectOption({ label: 'Cámara Entrada' });
+  await expect(page.getByLabel('X horizontal')).toHaveValue('30');
+  const map = page.getByLabel('Situar en el plano');
+  const bounds = (await map.boundingBox())!;
+  await map.click({ position: { x: bounds.width / 4, y: bounds.height * 0.75 } });
+  await page.getByText('Guardar posición').click();
+  await expect(page.getByText(/Posición guardada/)).toBeVisible();
+  await choice.selectOption({ label: 'Zona Patio' });
+  await expect(page.getByLabel('X horizontal')).toHaveValue('');
+  await choice.selectOption({ label: 'Cámara Entrada' });
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    const image = (await page.getByAltText('Nuevo').boundingBox())!;
+    const marker = (await page.getByLabel('Posición de Cámara Entrada').boundingBox())!;
+    expect((marker.x + marker.width / 2 - image.x) / image.width).toBeCloseTo(0.25, 2);
+    expect((marker.y + marker.height / 2 - image.y) / image.height).toBeCloseTo(0.75, 2);
+  }
+});
+
+test('places a zone on a published plan at the inclusive limits', async ({ page }) => {
+  await edit(page);
+  await page.route('**/api/floor-plans/old', r => r.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', floorId: 'a', enabled: true }, cameras: [], zones: [],
+  } }));
+  await page.route('**/api/floor-plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/floor-plans/old/zones/Z1', r => {
+    expect(r.request().postDataJSON()).toEqual({ x: 0, y: 1 });
+    return r.fulfill({ json: { targetId: 'Z1', x: 0, y: 1 } });
+  });
+  await page.getByLabel('Plano para editar').selectOption('old');
+  await page.getByLabel('Cámara o zona').selectOption({ label: 'Zona Patio' });
+  await page.getByLabel('X horizontal').fill('0');
+  await page.getByLabel('Y vertical').fill('101');
+  await expect(page.getByText('Guardar posición')).toBeDisabled();
+  await page.getByLabel('Y vertical').fill('100');
+  await page.getByText('Guardar posición').click();
+  await expect(page.getByText('Posición guardada · Zona Patio')).toBeVisible();
+});
+
+test('keeps unsaved coordinates after a conflict and resets publication review', async ({ page }) => {
+  await edit(page);
+  await page.route('**/api/floor-plans/new/cameras/C1', r => r.fulfill({ status: 409 }));
+  await page.getByLabel('Cámara o zona').selectOption({ label: 'Cámara Entrada' });
+  await page.getByLabel('X horizontal').fill('52.5');
+  await page.getByText('Guardar posición').click();
+  await expect(page.getByText(/Conflicto de posición/)).toBeVisible();
+  await expect(page.getByLabel('X horizontal')).toHaveValue('52.5');
+  await page.getByText('Volver a planos').click();
+  await page.getByLabel('Planta de destino').selectOption('a');
+  await page.getByLabel('Plano sin asignar').selectOption('new');
+  await page.getByRole('checkbox').check();
+  await page.getByText('Editar posiciones').click();
+  await page.getByText('Volver a planos').click();
+  await expect(page.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.getByText('Sustituir plano')).toBeDisabled();
+});
