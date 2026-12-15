@@ -58,3 +58,9 @@ export type Item = Entry | Report;
 export function keyOf(item: Item) {
   return 'id' in item ? item.type + item.id : 'report' + item.incidentId;
 }
+
+export function markerEntries(group: MarkerGroup | undefined, entries: Entry[]) {
+  if (!group) return [];
+  const members = new Set(group.members.map(keyOf));
+  return entries.filter(entry => entry.cameraId === group.cameraId && members.has(keyOf(entry)));
+}
