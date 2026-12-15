@@ -59,8 +59,22 @@ export function keyOf(item: Item) {
   return 'id' in item ? item.type + item.id : 'report' + item.incidentId;
 }
 
-export function markerEntries(group: MarkerGroup | undefined, entries: Entry[]) {
-  if (!group) return [];
-  const members = new Set(group.members.map(keyOf));
-  return entries.filter(entry => entry.cameraId === group.cameraId && members.has(keyOf(entry)));
+export function activeMarkers(groups: MarkerGroup[], entries: Entry[]): MarkerGroup[] {
+  const allowed = new Map(groups.map(({ cameraId, members }) => [
+    cameraId, new Set(members.filter(member => member.cameraId === cameraId).map(keyOf)),
+  ]));
+  const result = new Map<string, MarkerGroup>();
+  for (const entry of entries) {
+    const { cameraId, maxPriority } = entry;
+    if (!allowed.get(cameraId)?.delete(keyOf(entry))) continue;
+    const group = result.get(cameraId);
+    if (!group) {
+      result.set(cameraId, { cameraId, members: [entry], total: 1, maxPriority });
+      continue;
+    }
+    group.members.push(entry);
+    group.total = group.members.length;
+    if (group.maxPriority === 'LOW' || maxPriority === 'HIGH') group.maxPriority = maxPriority;
+  }
+  return [...result.values()];
 }

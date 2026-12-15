@@ -9,7 +9,7 @@ import { ReviewPanel } from '../review/ReviewPanel.tsx';
 import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, Overview, Detail } from '../operations/AttentionPanel.tsx';
 import { useAttention } from '../operations/useAttention.ts';
-import { keyOf, markerEntries, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
+import { keyOf, activeMarkers, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -50,8 +50,9 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const entries = feed.list.data ?? [];
   const pending = feed.summary.data?.pendingReports ?? [];
   const items = reports ? pending : entries.filter(e => matches(e, filters));
-  const group = context?.marker ? feed.markers.data?.find(m => m.cameraId === context.cameraId) : undefined;
-  const members = context?.marker ? markerEntries(group, entries) : undefined;
+  const markers = activeMarkers(feed.markers.data ?? [], entries);
+  const group = context?.marker ? markers.find(m => m.cameraId === context.cameraId) : undefined;
+  const members = context?.marker ? group?.members ?? [] : undefined;
   const cases = members ?? [...entries, ...pending];
   const item = cases.find(e => keyOf(e) === active);
   if (active && !item) setActive(undefined);
@@ -193,7 +194,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
           <Button variant="secondary" className="lg:hidden" aria-expanded={!hidePlan}
             onClick={() => setHidePlan(!hidePlan)}>{hidePlan ? 'Mostrar plano' : 'Ocultar plano'}</Button>
           <div className={hidePlan ? 'hidden lg:grid' : 'grid min-w-0'}>
-          <FloorViewer caseKey={active} target={item?.cameraId} markers={feed.markers.data ?? []}
+          <FloorViewer caseKey={active} target={item?.cameraId} markers={markers}
             filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired} zones={data} cameras={cameraRecords.data ?? []}
             zoneId={selected?.id} cameraId={selection?.cameraId}
             onZone={zoneId => select({ zoneId })} onCamera={camera => {
@@ -233,7 +234,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
                 {context?.marker && feed.markers.error && <p className="text-danger">{feed.markers.error}</p>}
                 {context?.marker && !related.length && <p>Sin situaciones disponibles para esta cámara.</p>}
                 {feed.list.error && <p className="text-danger">{feed.list.error}</p>}
-                {related.length > 0 && <p>Prioridad máxima: {priorities[related[0].maxPriority]}</p>}
+                {related.length > 0 && <p>Prioridad máxima: {priorities[group?.maxPriority ?? related[0].maxPriority]}</p>}
                 <div className="max-h-60 overflow-auto">
                   {related.map(e => <button key={keyOf(e)} onClick={() => pick(e, context?.marker)}
                     className="block min-h-11 w-full cursor-pointer text-left text-sm hover:bg-ink">

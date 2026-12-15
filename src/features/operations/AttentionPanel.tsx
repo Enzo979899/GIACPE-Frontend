@@ -69,6 +69,7 @@ function FilterBar({ value, change, names, central }: {
   value: Filters; change: (filters: Filters) => void; names: PlaceNames; central: boolean;
 }) {
   function field(key: keyof Filters, label: string, options: Record<string, string>) {
+    const selected = value[key];
     return <label className="min-w-0">{label}
       <select value={value[key] ?? ''} onChange={event => {
         const next = { ...value, [key]: event.target.value };
@@ -77,6 +78,9 @@ function FilterBar({ value, change, names, central }: {
         change(next);
       }}>
         <option value="">Todos</option>
+        {selected && !Object.hasOwn(options, selected) && (
+          <option value={selected} disabled>{label} fuera del listado</option>
+        )}
         {Object.entries(options).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </label>;

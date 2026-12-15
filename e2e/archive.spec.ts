@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './mockApi.ts';
 
 const id = '12345678-0000-4000-8000-123456789012';
 const archivedAt = '2026-03-01T10:00:00Z';

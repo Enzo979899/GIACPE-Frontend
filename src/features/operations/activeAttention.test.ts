@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { elapsed, keyOf, markerEntries, matches, validRange, type Entry } from './activeAttention.ts';
+import { elapsed, keyOf, activeMarkers, matches, validRange, type Entry } from './activeAttention.ts';
 import { attentionApi } from './attentionApi.ts';
 import { readJson } from '../../shared/http/client.ts';
 
@@ -46,8 +46,18 @@ test('handles clock skew and missing timestamps', () => {
 test('marker access requires matching camera, type and id and uses current list data', () => {
   const group = { cameraId: 'c', total: 1, maxPriority: item.maxPriority, members: [item] };
   const current = { ...item, maxPriority: 'LOW' as const };
-  expect(markerEntries(group, [current, { ...item, type: 'INCIDENT' },
-    { ...item, cameraId: 'other' }, { ...item, id: '2' }])).toEqual([current]);
-  expect(markerEntries(undefined, [item])).toEqual([]);
-  expect(markerEntries(group, [])).toEqual([]);
+  expect(activeMarkers([group], [current, { ...item, type: 'INCIDENT' },
+    { ...item, cameraId: 'other' }, { ...item, id: '2' }])).toEqual([{ ...group, maxPriority: 'LOW', members: [current] }]);
+  expect(activeMarkers([], [item])).toEqual([]);
+  expect(activeMarkers([group], [])).toEqual([]);
+});
+
+test('marker totals and severity exclude stale and duplicate members', () => {
+  const low = { ...item, maxPriority: 'LOW' as const };
+  const medium = { ...item, id: '2', maxPriority: 'MEDIUM' as const };
+  const group = { cameraId: 'c', total: 4, maxPriority: item.maxPriority,
+    members: [item, medium, medium, { ...item, id: 'gone' }] };
+  expect(activeMarkers([group], [low, medium])).toEqual([
+    { cameraId: 'c', total: 2, maxPriority: 'MEDIUM', members: [low, medium] },
+  ]);
 });
