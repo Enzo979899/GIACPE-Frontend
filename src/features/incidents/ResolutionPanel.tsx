@@ -26,14 +26,20 @@ const confirmations = {
 function Requests({ id, api, central, inProgress, expire, refresh }: Props) {
   const load = useCallback(() => api.history(id), [api, id]);
   const records = useRecords(load, expire);
-  const [action, choose] = useState<Resolution['action']>();
+  const [draft, setDraft] = useState<{ action: Resolution['action']; target?: string }>();
   const [description, describe] = useState('');
   const [reason, justify] = useState('');
   const pending = pendingRequest(records.data?.entries ?? []);
+  const action = draft?.target === pending?.id ? draft?.action : undefined;
+  function choose(action: Resolution['action']) {
+    describe('');
+    justify('');
+    setDraft({ action, target: pending?.id });
+  }
   const valid = action === 'approval' || (reason.trim() && (action !== 'submit' || description.trim()));
 
   function reset() {
-    choose(undefined);
+    setDraft(undefined);
     describe('');
     justify('');
   }
@@ -55,7 +61,7 @@ function Requests({ id, api, central, inProgress, expire, refresh }: Props) {
     const saved = await records.save(() => api.resolve(id, command), data => data,
       closed ? '' : action === 'submit' ? 'Solicitud enviada.' : 'Solicitud rechazada.',
       'La incidencia ha cambiado. Revisa las solicitudes actualizadas.');
-    reset();
+    if (saved) reset();
     if (!saved || !closed) records.reload();
     refresh(saved && closed);
   }

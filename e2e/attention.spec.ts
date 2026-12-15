@@ -367,6 +367,20 @@ test.describe('incident resolution', () => {
     else await expect(page.getByText(/resuelta. Informe humano pendiente/)).toBeVisible();
   });
 
+  test('failed submission preserves the draft for retry', async ({ page }) => {
+    await session(page, 'ROLE_FIELD_OFFICER');
+    await page.route(historyUrl, r => r.fulfill({ json: { entries: [] } }));
+    await page.route('**/api/incidents/case0001/resolution-requests', r => r.fulfill({ status: 503 }));
+    const panel = await open(page);
+    await panel.getByText('Solicitar resolución').click();
+    await panel.getByLabel('Descripción de la intervención').fill('Atención');
+    await panel.getByLabel('Motivo').fill('Alta');
+    await panel.getByText('Confirmar envío').click();
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await expect(panel.getByLabel('Descripción de la intervención')).toHaveValue('Atención');
+    await expect(panel.getByLabel('Motivo')).toHaveValue('Alta');
+  });
+
   test('denied exceptional closure keeps the request pending', async ({ page }) => {
     await page.route(historyUrl, r => r.fulfill({ json: { entries: [submission] } }));
     await page.route('**/api/incidents/case0001/exceptional-closure', r => r.fulfill({ status: 403 }));
