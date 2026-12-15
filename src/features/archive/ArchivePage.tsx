@@ -11,7 +11,7 @@ const statuses = { RESOLVED: 'Resuelta', DISCARDED: 'Descartada' };
 
 export function ArchivePage({ central, ...props }: Props & { central: boolean }) {
   const { api, admin, expire } = props;
-  const [filters, apply] = useState<ArchiveFilters>({});
+  const [filters, setFilters] = useState<ArchiveFilters>({});
   const [invalid, setInvalid] = useState(false);
   const [selected, select] = useState<CaseRow>();
   const load = useCallback(async () => {
@@ -22,6 +22,15 @@ export function ArchivePage({ central, ...props }: Props & { central: boolean })
     return { archived, candidates };
   }, [api, admin, central, filters]);
   const records = useRecords(load, expire);
+
+  function applyFilters(next: ArchiveFilters) {
+    const valid = validRange(next);
+    setInvalid(!valid);
+    if (!valid) return;
+    select(undefined);
+    setFilters(next);
+    records.reload();
+  }
 
   function list(title: string, rows: CaseRow[], candidate = false) {
     return <section className="min-w-0 space-y-3">
@@ -53,12 +62,8 @@ export function ArchivePage({ central, ...props }: Props & { central: boolean })
     <h2>Archivo de casos</h2>
     <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={event => {
       event.preventDefault();
-      const next = Object.fromEntries(new FormData(event.currentTarget)) as ArchiveFilters;
-      setInvalid(!validRange(next));
-      if (!validRange(next)) return;
-      select(undefined);
-      apply(next);
-    }} onReset={() => { select(undefined); setInvalid(false); apply({}); }}>
+      applyFilters(Object.fromEntries(new FormData(event.currentTarget)) as ArchiveFilters);
+    }} onReset={() => applyFilters({})}>
       <label>Detección desde<input type="datetime-local" name="from" /></label>
       <label>Hasta (sin incluir)<input type="datetime-local" name="to" /></label>
       <label>Tipo de detección<input name="detectionType" placeholder="Ej. SMOKE" /></label>

@@ -66,6 +66,27 @@ for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {
   });
 }
 
+for (const action of ['Aplicar filtros', 'Limpiar filtros']) {
+  test(action + ' restores both lists after a failed archive query', async ({ page }) => {
+    await setup(page);
+    await expect(page.getByText('Revisar antes de archivar')).toBeVisible();
+    await page.route('**/api/cases/archived*', route => route.fulfill({ status: 503 }), { times: 1 });
+    const detection = page.getByLabel('Tipo de detección');
+    await detection.fill('FIRE');
+    await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+    await expect(page.getByRole('alert')).toContainText('No se pudo consultar el archivo');
+
+    const apply = action === 'Aplicar filtros';
+    if (apply) await detection.fill('SMOKE');
+    const retry = page.waitForRequest('**/api/cases/archived*');
+    await page.getByRole('button', { name: action }).click();
+    expect(new URL((await retry).url()).searchParams.get('detectionType')).toBe(apply ? 'SMOKE' : null);
+    await expect(page.getByRole('heading', { name: 'Casos archivados · 0' })).toBeVisible();
+    await expect(page.getByText('Revisar antes de archivar')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+}
+
 test('validates the detection interval and sends the same six filters to both lists', async ({ page }) => {
   await setup(page);
   await page.getByLabel('Detección desde').fill('2026-03-01T10:00');
@@ -77,11 +98,12 @@ test('validates the detection interval and sends the same six filters to both li
   await page.getByLabel('Estado', { exact: true }).selectOption('RESOLVED');
   await page.getByLabel('Tipo de caso').selectOption('INCIDENT');
   await page.getByLabel('Prioridad máxima').selectOption('HIGH');
-  const requests = ['archived', 'archive-candidates'].map(name =>
-    page.waitForRequest(request => request.url().includes('/cases/' + name + '?')));
+  const responses = ['archived', 'archive-candidates'].map(name =>
+    page.waitForResponse(response => response.url().includes('/cases/' + name + '?')));
   await page.getByText('Aplicar filtros').click();
-  for (const request of await Promise.all(requests)) {
-    const params = new URL(request.url()).searchParams;
+  for (const response of await Promise.all(responses)) {
+    expect(response.ok()).toBe(true);
+    const params = new URL(response.url()).searchParams;
     expect(Object.fromEntries(params)).toEqual({
       type: 'INCIDENT', status: 'RESOLVED', detectionType: 'SMOKE', priority: 'HIGH',
       from: new Date('2026-03-01T10:00').toISOString(), to: new Date('2026-03-01T11:00').toISOString(),
