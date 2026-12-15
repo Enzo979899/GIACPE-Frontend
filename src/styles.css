@@ -38,10 +38,34 @@
 }
 
 @layer components {
-  .facility-actions, .account-menu nav {
-    @apply flex flex-wrap items-center gap-2;
+  .facility-actions {
+    @apply flex flex-wrap items-center justify-end gap-2;
   }
-  .account-menu nav { @apply mt-3; }
+  .main-nav {
+    @apply flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface p-2 text-sm font-semibold;
+  }
+  .session-controls {
+    @apply grid max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-4;
+  }
+  .session-controls > button { @apply px-2 sm:px-4; }
+  .workspace { @apply mx-auto max-w-7xl; }
+  @media (min-width: 48rem) {
+    .workspace .facility-list > li:has(> .facility-actions) {
+      @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4;
+    }
+    .workspace .facility-list > li > .facility-actions { @apply col-start-2 row-start-1 row-span-2; }
+  }
+  .workspace > h2 { @apply border-b border-line pb-4; }
+  .workspace button { @apply transition-colors; }
+  .workspace form > button { @apply justify-self-end; }
+  .workspace .user > form { @apply items-end lg:grid-cols-[1fr_auto_auto]; }
+  .workspace .user > button { @apply ms-auto block; }
+  .workspace fieldset > div { @apply min-w-0; }
+  @media (max-width: 34rem) {
+    .session-controls { @apply w-full grid-cols-2; }
+    .session-controls > div { @apply col-span-full row-start-1; }
+    .session-controls > button:last-of-type { @apply justify-self-end; }
+  }
   .facility-list, .user-list { @apply space-y-3; }
   .facility-list li, .user {
     @apply space-y-2 rounded-md border border-line bg-ink/50 p-4 wrap-anywhere;

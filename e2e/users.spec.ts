@@ -45,10 +45,15 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   });
 
   await page.goto('/usuarios');
+  await page.getByText('Preautorizar o renovar').click();
   await page.getByLabel('Nombre').fill(officer.name);
   await page.getByLabel('Correo electrónico').fill(officer.email);
   await page.getByLabel('Rol').selectOption(officer.role);
   await page.getByRole('button', { name: 'Generar invitación' }).click();
+  await page.getByText('Ver usuarios').click();
+  await page.getByLabel('Buscar por nombre').fill('Nadie');
+  await expect(page.getByText('Sin coincidencias.')).toBeVisible();
+  await page.getByLabel('Buscar por nombre').fill('rUIz');
   await expect(page.getByText('Pendiente de activación')).toBeVisible();
   await page.getByRole('button', { name: 'Seleccionar para renovar invitación' }).click();
   await page.getByRole('button', { name: 'Renovar enlace' }).click();
@@ -61,6 +66,7 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   }
 
   users = [{ ...officer, activationStatus: 'ACTIVATED', enabled: true }];
+  await page.getByText('Ver usuarios').click();
   await page.getByRole('button', { name: 'Actualizar lista' }).click();
   const row = page.getByRole('listitem').filter({ hasText: officer.name });
   await row.getByLabel('Rol').selectOption('MANAGER');

@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react';
 
 const variants = {
-  primary: 'border-transparent bg-mint text-ink hover:enabled:bg-mint-light',
-  secondary: 'border-line bg-surface text-content hover:enabled:border-mint',
-  danger: 'border-danger/60 text-danger hover:enabled:bg-danger/10',
+  primary: 'border-transparent shadow-sm shadow-mint/15 bg-mint text-ink hover:enabled:bg-mint-light',
+  secondary: 'border-control bg-ink text-content hover:enabled:border-mint',
+  danger: 'border-danger/60 bg-danger/5 text-danger hover:enabled:bg-danger/10',
 };
 
 type ButtonProps = ComponentProps<'button'> & { variant?: keyof typeof variants };

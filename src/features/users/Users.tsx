@@ -119,6 +119,9 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   const [busy, setBusy] = useState(false);
   const [invitation, setInvitation] = useState<InvitationData | null>(null);
   const [renewId, setRenewId] = useState('');
+  const [query, setQuery] = useState('');
+  const [enrolling, setEnrolling] = useState(false);
+  const visible = listing.users?.filter(user => user.name.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')));
   const renewInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -207,42 +210,65 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
 
   return (
     <Panel>
-      <h2>Usuarios</h2>
-      <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2>Usuarios</h2>
+        <div className="facility-actions">
+          <Button disabled={busy} onClick={() => {
+            setEnrolling(!enrolling);
+            setRenewId('');
+            setInvitation(null);
+            setFeedback('');
+          }}>{enrolling ? 'Ver usuarios' : 'Preautorizar o renovar'}</Button>
+          <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>
+        </div>
+      </div>
       <p role="status">{feedback}</p>
       {listing.loading && <p role="status">Cargando usuarios…</p>}
       {listing.error && <p role="alert">No se pudo cargar la lista de usuarios.</p>}
-      {listing.users?.length === 0 && <p>No hay usuarios.</p>}
-      {listing.users && listing.users.length > 0 && (
-        <ul className="user-list">
-          {listing.users.map((user) => (
-            <UserRow key={user.id + user.role + user.enabled} user={user} ownAccount={user.email.toLowerCase() === email.toLowerCase()}
-              busy={busy} onChangeAccess={changeAccess} onSelectPending={(id) => {
-                setRenewId(id);
-                renewInput.current?.focus();
-              }} />
-          ))}
-        </ul>
-      )}
-      <h2>Preautorizar usuario</h2>
-      <form onSubmit={preauthorize}>
-        <Field label="Nombre">
-          <input name="name" maxLength={150} required />
+      {!enrolling && <>
+        <Field label="Buscar por nombre">
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
         </Field>
-        <Field label="Correo electrónico">
-          <input name="email" type="email" maxLength={255} required />
-        </Field>
-        <RoleSelect placeholder />
-        <Button type="submit" disabled={busy || listing.loading}>Generar invitación</Button>
-      </form>
-      <h2>Renovar invitación</h2>
-      <form onSubmit={renew}>
-        <Field label="ID de usuario">
-          <input ref={renewInput} value={renewId} onChange={(event) => setRenewId(event.target.value)}
-            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" required />
-        </Field>
-        <Button type="submit" disabled={busy}>Renovar enlace</Button>
-      </form>
+        {visible?.length === 0 && !!listing.users?.length && <p>Sin coincidencias.</p>}
+        {listing.users?.length === 0 && <p>No hay usuarios.</p>}
+        {visible && visible.length > 0 && (
+          <ul className="user-list">
+            {visible.map((user) => (
+              <UserRow key={user.id + user.role + user.enabled} user={user} ownAccount={user.email.toLowerCase() === email.toLowerCase()}
+                busy={busy} onChangeAccess={changeAccess} onSelectPending={(id) => {
+                  setRenewId(id);
+                  setEnrolling(true);
+                  requestAnimationFrame(() => renewInput.current?.focus());
+                }} />
+            ))}
+          </ul>
+        )}
+      </>}
+      {enrolling && <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-4">
+          <h3>Preautorizar usuario</h3>
+          <form onSubmit={preauthorize}>
+            <Field label="Nombre">
+              <input name="name" maxLength={150} required />
+            </Field>
+            <Field label="Correo electrónico">
+              <input name="email" type="email" maxLength={255} required />
+            </Field>
+            <RoleSelect placeholder />
+            <Button type="submit" disabled={busy || listing.loading}>Generar invitación</Button>
+          </form>
+        </div>
+        <div className="space-y-4">
+          <h3>Renovar invitación</h3>
+          <form onSubmit={renew}>
+            <Field label="ID de usuario">
+              <input ref={renewInput} value={renewId} onChange={(event) => setRenewId(event.target.value)}
+                pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" required />
+            </Field>
+            <Button type="submit" disabled={busy}>Renovar enlace</Button>
+          </form>
+        </div>
+      </div>}
       {invitation && <Invitation key={invitation.activationUrl} invitation={invitation} />}
     </Panel>
   );

@@ -40,7 +40,7 @@ test('navigation marks only the current screen', async ({ page }) => {
   await page.route('**/api/zones**', route => route.fulfill({ json: [] }));
   await page.route('**/api/cameras**', route => route.fulfill({ json: [] }));
   await page.goto('/zonas');
-  const current = page.getByRole('navigation', { name: 'Recinto' }).locator('[aria-current="page"]');
+  const current = page.getByRole('navigation', { name: 'Principal' }).locator('[aria-current="page"]');
   await expect(current).toHaveText('Zonas');
   await page.getByRole('link', { name: 'Cámaras' }).click();
   await expect(current).toHaveText('Cámaras');
@@ -189,7 +189,7 @@ test('restores a signed-in session and clears it after protected logout', async 
   await expect(page.getByText('Mi sesión')).toBeVisible();
   await page.reload();
   await expect(page.getByText(/officer@example.test/)).toBeVisible();
-  await page.getByText('Menú', { exact: true }).click();
+  await expect(page.getByText('Menú', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByText('Sesión cerrada.')).toBeVisible();
   await page.reload();

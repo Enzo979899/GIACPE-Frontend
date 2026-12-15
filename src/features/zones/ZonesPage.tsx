@@ -53,7 +53,8 @@ export function ZonesPage({ api, canEdit, onExpired }: {
           <ul className="facility-list">
             {records.data.map((zone) => (
               <li key={zone.id}>
-                <strong>{zone.name}</strong> · {zone.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
+                <div><strong>{zone.name}</strong> · {zone.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
+                </div>
                 {canEdit && <div className="facility-actions">
                   <Button variant="secondary" disabled={records.busy} onClick={() => select(zone)} aria-label={'Editar zona ' + zone.name}>Editar</Button>
                   {zone.status === 'ACTIVE' && <Button variant="danger" disabled={records.busy} onClick={() => void deactivate(zone)} aria-label={'Desactivar zona ' + zone.name}>Desactivar</Button>}

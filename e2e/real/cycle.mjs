@@ -124,6 +124,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   await click(manager, 'Gestionar incidencia');
   const panel = manager.getByLabel('Gestión de incidencia');
   await click(panel, 'Activar intervención');
+  await expect(manager.getByLabel('Detalle operativo')).toContainText('En curso');
   await expect(panel).toContainText('En curso');
   async function assign(officer, replace = false) {
     await panel.getByLabel('Efectivo responsable').selectOption(officer.id);
@@ -156,6 +157,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   await submit(second.page);
   await click(panel, 'Retirar asignación');
   await click(panel, 'Confirmar cambio');
+  await expect(manager.getByLabel('Detalle operativo')).toContainText('Responsable: Sin asignar');
   await expect(panel).toContainText('Sin asignar');
   assert.equal(await cancellations(), 2);
   await assign(first);
@@ -195,11 +197,28 @@ export async function runCycle(browser, password, token, clip, restart) {
   await expect(manager.getByText('Patio verificado')).toBeVisible();
   console.log('Rechazo, nueva solicitud, aprobación e informe');
   await admin.goto('/archivo');
-  await admin.getByLabel(/UUID de la incidencia/).fill(id);
-  await click(admin, 'Revisar antes de archivar');
+  await admin.getByLabel('Tipo de caso').selectOption('INCIDENT');
+  await admin.getByLabel('Tipo de detección').fill('SMOKE');
+  await admin.getByLabel('Estado', { exact: true }).selectOption('RESOLVED');
+  await admin.getByLabel('Prioridad máxima').selectOption('HIGH');
+  await click(admin, 'Aplicar filtros');
+  await admin.getByRole('button', { name: /Revisar antes de archivar/ }).click();
   await click(admin, 'Confirmar archivo');
   await expect(admin.getByText('Caso archivado correctamente.')).toBeVisible();
-  console.log('Archivo');
+  await expect(admin.getByText('Disponibles para archivar · 0')).toBeVisible();
+  await expect(admin.getByText('Casos archivados · 1')).toBeVisible();
+  const [stored] = await get('/cases/archived');
+  assert.equal(stored.id, id);
+  const boundary = encodeURIComponent(stored.detectedAt);
+  assert.equal((await get('/cases/archived?from=' + boundary)).length, 1);
+  assert.equal((await get('/cases/archived?to=' + boundary)).length, 0);
+  for (const viewer of [manager, second.page]) {
+    await api(viewer, 'GET', '/cases/archive-candidates', undefined, [403]);
+    await viewer.goto('/archivo');
+    await expect(viewer.getByText('Ver historial')).toBeVisible();
+    await expect(viewer.getByText('Revisar antes de archivar')).toHaveCount(0);
+  }
+  console.log('Archivo, fechas y permisos');
   const loss = await detect();
   const detectedAt = new Date().toISOString();
   await send('detection-communication/failures', { failureId: randomUUID(), cause: 'Prueba de desconexión' });
@@ -210,7 +229,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   const events = (await get(lossPath + '/history')).entries;
   assert.ok(events.some(e => e.type === 'PERDIDA_DE_COMUNICACION'));
   assert.ok(events.some(e => e.type === 'ACTUALIZACION' && e.recovered));
-  await manager.reload();
+  await manager.getByRole('link', { name: 'GIACPE' }).click();
   await pick(manager, loss.alertId);
   await click(manager, 'Revisar alerta');
   await click(review, 'Descartar alerta');
@@ -219,6 +238,15 @@ export async function runCycle(browser, password, token, clip, restart) {
   await click(review, 'Aplicar decisión');
   await expect(review.getByText('Alerta descartada.')).toBeVisible();
   assert.equal((await get(lossPath)).alert.status, 'DISCARDED');
+  await admin.reload();
+  await admin.getByLabel('Tipo de caso').selectOption('ALERT');
+  await click(admin, 'Aplicar filtros');
+  await admin.getByRole('button', { name: /Revisar antes de archivar/ }).click();
+  await click(admin, 'Confirmar archivo');
+  await expect(admin.getByText('Caso archivado correctamente.')).toBeVisible();
+  await expect(admin.getByText('Disponibles para archivar · 0')).toBeVisible();
+  assert.equal((await get('/cases/archived?type=ALERT'))[0].id, loss.alertId);
+  assert.deepEqual((await api(second.page, 'GET', '/cases/archived')).map(row => row.id), [id]);
   console.log('Interrupción, recuperación y descarte sin evidencia');
 
   const race = await detect();

@@ -3,16 +3,21 @@ import { expect, test, type Page } from './mockApi.ts';
 const id = '12345678-0000-4000-8000-123456789012';
 const archivedAt = '2026-03-01T10:00:00Z';
 
-async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN', archived = false) {
+async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN', archived = false, alert = false, open = false) {
   await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
   await page.route('**/api/auth/me', route => route.fulfill({ json: { email: 'user@example.test', roles: [role] } }));
   await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
-  await page.route('**/api/*?archived=true', route => route.fulfill({ json: archived ? [{ id }] : [] }));
+  const row = { id, detectedAt: archivedAt, detectionType: 'SMOKE', maxPriority: 'HIGH',
+    type: alert ? 'ALERT' : 'INCIDENT', status: alert ? 'DISCARDED' : open ? 'OPEN' : 'RESOLVED' };
+  await page.route('**/api/cases/archived*', route => route.fulfill({ json: archived ? [{ ...row, archivedAt }] : [] }));
+  if (role === 'ROLE_GLOBAL_ADMIN') await page.route('**/api/cases/archive-candidates*',
+    route => route.fulfill({ json: archived ? [] : [{ ...row, archivedAt: null }] }));
   await page.route('**/api/*/' + id + '/history', route => route.fulfill({ json: {
     alertId: id, incidentId: null, archivedAt: archived ? archivedAt : null, entries: archived
       ? [{ source: 'AUDIT', type: 'CASE_ARCHIVED', occurredAt: archivedAt, actorId: 'admin', details: {} }] : [],
   } }));
   await page.route('**/api/*/' + id + '/archive', route => {
+    expect(route.request().url()).toContain('/api/' + (alert ? 'alerts' : 'incidents') + '/' + id + '/archive');
     expect(route.request().method()).toBe('POST');
     expect(route.request().headers()['x-csrf']).toBe('test');
     archived = true;
@@ -23,13 +28,7 @@ async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN', archived = false) {
 
 for (const kind of ['alerts', 'incidents']) {
   test('admin archives ' + kind + ' after review and sees the audit entry', async ({ page }) => {
-    await setup(page);
-    const alert = kind === 'alerts';
-    if (alert) await page.getByRole('button', { name: 'Alertas' }).click();
-    await page.route('**/api/' + kind + '/' + id, route => route.fulfill({
-      json: alert ? { alert: { status: 'DISCARDED' } } : { status: 'RESOLVED' },
-    }));
-    await page.getByLabel(/UUID/).fill(id);
+    await setup(page, 'ROLE_GLOBAL_ADMIN', false, kind === 'alerts');
     await page.getByText('Revisar antes de archivar').click();
     await page.getByText('Confirmar archivo').click();
     await expect(page.getByText('Caso archivado correctamente.')).toBeVisible();
@@ -40,9 +39,7 @@ for (const kind of ['alerts', 'incidents']) {
 }
 
 test('open incident cannot be archived', async ({ page }) => {
-  await setup(page);
-  await page.route('**/api/incidents/' + id, route => route.fulfill({ json: { status: 'OPEN' } }));
-  await page.getByLabel(/UUID/).fill(id);
+  await setup(page, 'ROLE_GLOBAL_ADMIN', false, false, true);
   await page.getByText('Revisar antes de archivar').click();
   await expect(page.getByText(/no se puede archivar/)).toBeVisible();
   await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
@@ -50,9 +47,7 @@ test('open incident cannot be archived', async ({ page }) => {
 
 test('conflict keeps the case visible without reporting success', async ({ page }) => {
   await setup(page);
-  await page.route('**/api/incidents/' + id, route => route.fulfill({ json: { status: 'RESOLVED' } }));
   await page.route('**/api/incidents/' + id + '/archive', route => route.fulfill({ status: 409 }));
-  await page.getByLabel(/UUID/).fill(id);
   await page.getByText('Revisar antes de archivar').click();
   await page.getByText('Confirmar archivo').click();
   await expect(page.getByRole('alert')).toContainText('descartado o resuelto');
@@ -63,10 +58,33 @@ for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {
   test(role + ' has scoped read-only history', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await setup(page, role, true);
-    await expect(page.getByRole('button', { name: 'Alertas' })).toHaveCount(role === 'ROLE_MANAGER' ? 1 : 0);
+    await expect(page.getByLabel('Tipo de caso')).toHaveCount(role === 'ROLE_MANAGER' ? 1 : 0);
     await page.getByText(/Ver historial/).click();
     await expect(page.getByText(/Archivado el/)).toBeVisible();
     await expect(page.getByLabel(/UUID/)).toHaveCount(0);
     await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
   });
 }
+
+test('validates the detection interval and sends the same six filters to both lists', async ({ page }) => {
+  await setup(page);
+  await page.getByLabel('Detección desde').fill('2026-03-01T10:00');
+  await page.getByLabel('Hasta (sin incluir)').fill('2026-03-01T10:00');
+  await page.getByText('Aplicar filtros').click();
+  await expect(page.getByRole('alert')).toContainText('posterior');
+  await page.getByLabel('Hasta (sin incluir)').fill('2026-03-01T11:00');
+  await page.getByLabel('Tipo de detección').fill(' SMOKE ');
+  await page.getByLabel('Estado', { exact: true }).selectOption('RESOLVED');
+  await page.getByLabel('Tipo de caso').selectOption('INCIDENT');
+  await page.getByLabel('Prioridad máxima').selectOption('HIGH');
+  const requests = ['archived', 'archive-candidates'].map(name =>
+    page.waitForRequest(request => request.url().includes('/cases/' + name + '?')));
+  await page.getByText('Aplicar filtros').click();
+  for (const request of await Promise.all(requests)) {
+    const params = new URL(request.url()).searchParams;
+    expect(Object.fromEntries(params)).toEqual({
+      type: 'INCIDENT', status: 'RESOLVED', detectionType: 'SMOKE', priority: 'HIGH',
+      from: new Date('2026-03-01T10:00').toISOString(), to: new Date('2026-03-01T11:00').toISOString(),
+    });
+  }
+});
