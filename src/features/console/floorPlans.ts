@@ -6,7 +6,17 @@ export type Plan = {
   cameras: Position[];
 };
 
+export type Target = 'cameras' | 'zones';
+
+export function relativePoint(clientX: number, clientY: number, bounds: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>) {
+  function fraction(offset: number, size: number) {
+    return Math.max(0, Math.min(1, offset / size));
+  }
+  return { x: fraction(clientX - bounds.left, bounds.width), y: fraction(clientY - bounds.top, bounds.height) };
+}
+
 export interface FloorPlansPort {
+  savePosition(planId: string, target: Target, position: Position): Promise<Position>;
   list(): Promise<Plan['plan'][]>;
   createFloor(name: string): Promise<Floor>;
   upload(name: string, image: File): Promise<Plan['plan']>;

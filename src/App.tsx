@@ -148,7 +148,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
               <Route path="/zonas-principales" element={<PrimaryZonePage api={primaryZones} zones={zones} onExpired={expireSession} />} />
               <Route path="/zonas" element={<ZonesPage api={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
               <Route path="/camaras" element={<CamerasPage api={cameras} zonesApi={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
-              {canEditFacility && <Route path="/planos" element={<PlansPage api={plans} onExpired={expireSession} />} />}
+              {canEditFacility && <Route path="/planos" element={<PlansPage cameras={cameras} zones={zones} api={plans} onExpired={expireSession} />} />}
             </>}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
