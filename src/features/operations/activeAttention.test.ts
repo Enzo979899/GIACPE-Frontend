@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { elapsed, keyOf, activeMarkers, matches, validRange, type Entry } from './activeAttention.ts';
+import { elapsed, keyOf, activeEntries, activeMarkers, matches, validRange, type Entry } from './activeAttention.ts';
 import { attentionApi } from './attentionApi.ts';
 import { readJson } from '../../shared/http/client.ts';
 
@@ -60,4 +60,15 @@ test('marker totals and severity exclude stale and duplicate members', () => {
   expect(activeMarkers([group], [low, medium])).toEqual([
     { cameraId: 'c', total: 2, maxPriority: 'MEDIUM', members: [low, medium] },
   ]);
+});
+
+test('active attention excludes closed cases and reports, deduplicates and sorts by priority then age', () => {
+  const low = { ...item, id: 'low', maxPriority: 'LOW' as const };
+  const older = { ...item, id: 'older', detectedAt: '2026-01-09T12:00:00Z' };
+  const medium = { ...item, id: 'medium', maxPriority: 'MEDIUM' as const };
+  const open = { ...item, id: 'open', type: 'INCIDENT' as const, status: 'OPEN' as const };
+  const closed = { ...open, id: 'closed', status: 'RESOLVED' } as unknown as Entry;
+  const discarded = { ...item, id: 'discarded', status: 'DISCARDED' } as unknown as Entry;
+  expect(activeEntries([low, closed, item, medium, discarded, older, item, open]))
+    .toEqual([older, item, open, medium, low]);
 });

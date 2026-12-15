@@ -631,3 +631,19 @@ test('officer can clear a camera filter after losing the last assignment there',
   await camera.selectOption('');
   await expect(panel.getByRole('button', { name: /case0002/ })).toBeVisible();
 });
+
+test('portable MP4 evidence opens in the native player', async ({ page }) => {
+  const { readFile } = await import('node:fs/promises');
+  const clip = await readFile(new URL('./fixtures/selected-clip.mp4', import.meta.url));
+  await page.route(evidence, route => route.fulfill({ json: [{ ...capture, id: 'clip', type: 'SELECTED_CLIP' }] }));
+  await page.route(evidence + '/clip/content', route => route.fulfill({ body: clip, contentType: 'video/mp4' }));
+  await openEvidence(page);
+  await page.getByText('Ver clip').click();
+  const player = page.locator('video');
+  await expect(player).toBeVisible();
+  await expect(player).toHaveAttribute('controls', '');
+  const supported = await player.evaluate(element => (element as HTMLVideoElement).canPlayType('video/mp4; codecs="avc1.42E01E"'));
+  if (supported) await expect.poll(() => player.evaluate(element => (element as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
+  await page.getByText('Actualizar evidencias').click();
+  await expect(player).toHaveCount(0);
+});

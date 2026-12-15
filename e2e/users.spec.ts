@@ -10,8 +10,13 @@ test.beforeEach(async ({ page }) => {
   }));
 });
 
-test('administrator enrolls an account, renews and copies the Spring invitation, and manages access', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('administrator enrolls an account, renews and copies the Spring invitation, and manages access', async ({ page, context }, info) => {
+  if (info.project.name === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  else await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (value: string) => { document.body.dataset.copied = value; } },
+    });
+  });
   await page.route('**/api/auth/me', (route) => route.fulfill({
     json: { email: 'admin@example.test', roles: ['ROLE_GLOBAL_ADMIN'] },
   }));
@@ -51,6 +56,9 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   await expect(link).toHaveAttribute('href', 'http://127.0.0.1:5174/activate#token=test-2');
   await page.getByRole('button', { name: 'Copiar enlace' }).click();
   await expect(page.getByText('Enlace copiado.')).toBeVisible();
+  if (info.project.name !== 'chromium') {
+    await expect(page.locator('body')).toHaveAttribute('data-copied', 'http://127.0.0.1:5174/activate#token=test-2');
+  }
 
   users = [{ ...officer, activationStatus: 'ACTIVATED', enabled: true }];
   await page.getByRole('button', { name: 'Actualizar lista' }).click();
@@ -85,6 +93,12 @@ for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
       { id: 'north', name: 'Norte', status: 'ACTIVE' },
       { id: 'south', name: 'Sur', status: 'ACTIVE' },
     ] }));
+    for (const path of ['floors', 'cameras', 'dashboard/active-attention', 'map/markers']) {
+      await page.route('**/api/' + path, route => route.fulfill({ json: [] }));
+    }
+    await page.route('**/api/dashboard/summary', route => route.fulfill({
+      json: { pendingAlerts: 0, activeIncidents: 0, pendingHumanReports: 0, pendingReports: [] },
+    }));
     let zoneId: string | null = null;
     await page.route(`**/api/users/${officerId}/primary-zone`, (route) => {
       const request = route.request();
@@ -112,6 +126,7 @@ for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
     if (role === 'MANAGER') {
       await page.goto('/usuarios');
       await expect(page).toHaveURL('/');
+      await expect(page.getByText('No tienes permiso para acceder a esa sección.')).toBeVisible();
       expect(directoryRequests).toBe(0);
     }
   });

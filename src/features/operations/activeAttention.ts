@@ -59,6 +59,18 @@ export function keyOf(item: Item) {
   return 'id' in item ? item.type + item.id : 'report' + item.incidentId;
 }
 
+export function activeEntries(entries: Entry[]): Entry[] {
+  const rank = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+  const unique = new Map<string, Entry>();
+  for (const entry of entries) {
+    if (entry.type === 'ALERT' ? entry.status !== 'PENDING'
+      : entry.type !== 'INCIDENT' || !['OPEN', 'IN_PROGRESS'].includes(entry.status)) continue;
+    if (!unique.has(keyOf(entry))) unique.set(keyOf(entry), entry);
+  }
+  return [...unique.values()].sort((a, b) => rank[a.maxPriority] - rank[b.maxPriority]
+    || Date.parse(a.detectedAt) - Date.parse(b.detectedAt) || keyOf(a).localeCompare(keyOf(b)));
+}
+
 export function activeMarkers(groups: MarkerGroup[], entries: Entry[]): MarkerGroup[] {
   const allowed = new Map(groups.map(({ cameraId, members }) => [
     cameraId, new Set(members.filter(member => member.cameraId === cameraId).map(keyOf)),

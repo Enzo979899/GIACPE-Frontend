@@ -9,7 +9,7 @@ import { ReviewPanel } from '../review/ReviewPanel.tsx';
 import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, Overview, Detail } from '../operations/AttentionPanel.tsx';
 import { useAttention } from '../operations/useAttention.ts';
-import { keyOf, activeMarkers, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
+import { keyOf, activeEntries, activeMarkers, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -47,7 +47,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
   const [reportId, setReportId] = useState<string>();
   const [reports, setReports] = useState(false);
-  const entries = feed.list.data ?? [];
+  const entries = activeEntries(feed.list.data ?? []);
   const pending = feed.summary.data?.pendingReports ?? [];
   const items = reports ? pending : entries.filter(e => matches(e, filters));
   const markers = activeMarkers(feed.markers.data ?? [], entries);
