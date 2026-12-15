@@ -19,12 +19,15 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
   const records = useRecords(load, onExpired);
   const [editing, setEditing] = useState<string | null>(null);
   const [input, setInput] = useState<CameraInput>(emptyInput);
+  const [videoCamera, setVideoCamera] = useState<Camera>();
+  const [reference, setReference] = useState('');
   const zones = records.data?.zones ?? [];
   const active = input.status === 'ACTIVE';
   const valid = Boolean(input.technicalReference.trim()) && input.technicalReference.length <= 255
     && (!active || zones.some((zone) => zone.id === input.zoneId && zone.status === 'ACTIVE'));
 
   function select(camera: Camera | null) {
+    setVideoCamera(undefined);
     setEditing(camera?.id ?? null);
     setInput(camera ? {
       technicalReference: camera.technicalReference, status: camera.status, zoneId: camera.zoneId,
@@ -42,8 +45,23 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
         cameras: editing ? data.cameras.map((camera) => camera.id === saved.id ? saved : camera) : [...data.cameras, saved],
       }),
       editing ? 'Cámara actualizada.' : 'Cámara creada.',
-      'La referencia técnica ya existe o la zona seleccionada ha dejado de estar activa.',
+      !active && records.data?.cameras.some(camera => camera.id === editing && camera.status === 'ACTIVE')
+        ? 'No se pudo desactivar. Comprueba si hay seguimiento de detección activo o una referencia técnica duplicada.'
+        : 'La referencia técnica ya existe o la zona seleccionada ha dejado de estar activa.',
     )) select(null);
+  }
+
+  async function saveVideo(value: string | null) {
+    if (!videoCamera || records.busy || value === '') return;
+    if (await records.save(
+      () => api.configureVideo(videoCamera.id, value),
+      (data, saved) => ({
+        ...data,
+        cameras: data.cameras.map(camera => camera.id === saved.id ? saved : camera),
+      }),
+      value === null ? 'Vídeo retirado.' : 'Vídeo asociado.',
+      'Comprueba que la cámara activa sigue asociada a una zona activa.',
+    )) setVideoCamera(undefined);
   }
 
   return (
@@ -61,13 +79,36 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
               <li key={camera.id}>
                 <strong>{camera.technicalReference}</strong> · {camera.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
                 {' · '}{camera.zoneId ? zones.find((zone) => zone.id === camera.zoneId)?.name ?? 'Zona desconocida' : 'Sin zona'}
+                <p className="text-sm text-muted wrap-anywhere">Vídeo: {camera.videoReference ?? 'Sin asociar'}</p>
                 {canEdit && <div className="facility-actions">
                   <Button variant="secondary" disabled={records.busy} onClick={() => select(camera)} aria-label={'Editar cámara ' + camera.technicalReference}>Editar</Button>
+                  <Button variant="secondary" disabled={records.busy} onClick={() => {
+                    select(null);
+                    setVideoCamera(camera);
+                    setReference(camera.videoReference ?? '');
+                  }} aria-label={'Configurar vídeo de ' + camera.technicalReference}>Configurar vídeo</Button>
                 </div>}
               </li>
             ))}
           </ul>
-          {canEdit && <>
+          {canEdit && videoCamera && <>
+            <h3>Vídeo pregrabado de {videoCamera.technicalReference}</h3>
+            <form onSubmit={event => {
+              event.preventDefault();
+              void saveVideo(reference.trim());
+            }}>
+              <Field label="Referencia del vídeo">
+                <input required maxLength={255} disabled={records.busy} value={reference}
+                  onChange={event => setReference(event.target.value)} />
+              </Field>
+              <div className="facility-actions">
+                <Button type="submit" disabled={records.busy || !reference.trim() || reference.trim() === videoCamera.videoReference}>Guardar vídeo</Button>
+                {videoCamera.videoReference && <Button variant="danger" disabled={records.busy} onClick={() => void saveVideo(null)}>Retirar vídeo</Button>}
+                <Button variant="secondary" disabled={records.busy} onClick={() => select(null)}>Cancelar</Button>
+              </div>
+            </form>
+          </>}
+          {canEdit && !videoCamera && <>
             <h3>{editing ? 'Editar cámara' : 'Nueva cámara'}</h3>
             <form onSubmit={submit}>
               <Field label="Referencia técnica">
