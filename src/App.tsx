@@ -1,3 +1,5 @@
+import { ArchivePage } from './features/archive/ArchivePage.tsx';
+import type { ArchivePort } from './features/archive/archive.ts';
 import type { EvidencePort } from './features/evidence/evidence.ts';
 import type { IncidentPort } from './features/incidents/incidents.ts';
 import type { ReviewPort } from './features/review/review.ts';
@@ -20,7 +22,8 @@ import { Login } from './features/auth/Login.tsx';
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ evidence, incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
+export function App({ archive, evidence, incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
+  archive: ArchivePort;
   evidence: EvidencePort;
   incidents: IncidentPort;
   review: ReviewPort;
@@ -36,6 +39,8 @@ export function App({ evidence, incidents, review, attention, plans, session, zo
   const { pathname } = useLocation();
   const canEditFacility = user?.roles.includes('ROLE_GLOBAL_ADMIN') ?? false;
   const canViewFacility = canEditFacility || Boolean(user?.roles.includes('ROLE_MANAGER'));
+
+  const canViewCases = canViewFacility || user?.roles.includes('ROLE_FIELD_OFFICER');
 
   const expireSession = useCallback(() => {
     setUser(null);
@@ -95,6 +100,8 @@ export function App({ evidence, incidents, review, attention, plans, session, zo
             <details className="account-menu">
               <summary>Menú</summary>
               <nav aria-label="Menú de cuenta">
+                {canViewCases && <NavLink to="/archivo">Archivo de casos</NavLink>}
+                {pathname === '/archivo' && <NavLink to="/">Consola</NavLink>}
                 {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
                 <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
               </nav>
@@ -128,6 +135,8 @@ export function App({ evidence, incidents, review, attention, plans, session, zo
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
                   <ConsolePage evidence={evidence} key={user.email + canViewFacility} central={canViewFacility} incidents={incidents} review={review} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
             } />
+            {canViewCases && <Route path="/archivo" element={<ArchivePage api={archive} admin={canEditFacility}
+              central={canViewFacility} expire={expireSession} />} />}
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>
               <Route path="/zonas-principales" element={<PrimaryZonePage api={primaryZones} zones={zones} onExpired={expireSession} />} />

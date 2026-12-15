@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
 import { actionName, historyDetails } from './history.ts';
-import type { IncidentPort } from './incidents.ts';
+import type { HistoryEntry, IncidentPort } from './incidents.ts';
 
 type Props = { id: string; api: IncidentPort; expire: () => void };
 const sources = {
@@ -24,9 +24,15 @@ function Timeline({ id, api, expire }: Props) {
   </>;
   return <>
     <Button variant="secondary" onClick={reload}>Actualizar seguimiento</Button>
-    {!data.entries.length && <p>Sin eventos registrados.</p>}
+    <HistoryEntries entries={data.entries} />
+  </>;
+}
+
+export function HistoryEntries({ entries }: { entries: HistoryEntry[] }) {
+  return <>
+    {!entries.length && <p>Sin eventos registrados.</p>}
     <ol className="space-y-3">
-      {data.entries.map((entry, index) => <li key={index} className="border-l-2 border-mint pl-3">
+      {entries.map((entry, index) => <li key={index} className="border-l-2 border-mint pl-3">
         <p className="text-mint">{sources[entry.source]} · {actionName(entry.type)}</p>
         {entry.recovered && <strong>Evento recuperado</strong>}
         {entry.detectedAt && <p>Detección: {timestamp(entry.detectedAt)}</p>}
