@@ -1,3 +1,4 @@
+import { PlansPage } from './features/console/PlansPage.tsx';
 import { NotificationCenter } from './features/notifications/NotificationCenter.tsx';
 import type { NotificationPort } from './features/notifications/notifications.ts';
 import { ArchivePage } from './features/archive/ArchivePage.tsx';
@@ -117,6 +118,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
         <NavLink to="/">Consola</NavLink>
         <NavLink to="/zonas">Zonas</NavLink>
         <NavLink to="/camaras">Cámaras</NavLink>
+        {canEditFacility && <NavLink to="/planos">Planos</NavLink>}
         <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
       </nav>}
       {message && <p role="status">{message}</p>}
@@ -146,6 +148,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
               <Route path="/zonas-principales" element={<PrimaryZonePage api={primaryZones} zones={zones} onExpired={expireSession} />} />
               <Route path="/zonas" element={<ZonesPage api={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
               <Route path="/camaras" element={<CamerasPage api={cameras} zonesApi={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
+              {canEditFacility && <Route path="/planos" element={<PlansPage api={plans} onExpired={expireSession} />} />}
             </>}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
