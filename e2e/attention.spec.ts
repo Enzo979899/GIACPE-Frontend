@@ -410,3 +410,87 @@ test.describe('incident resolution', () => {
     await expect(panel).toContainText('Sin solicitudes pendientes');
   });
 });
+
+const capture = {
+  id: 'image', type: 'INITIAL_CAPTURE', capturedAt: location.detectedAt,
+  contentUrl: '/api/alerts/alert001/evidence/image/content', suppressedAt: null,
+};
+const evidence = '**/api/incidents/case0001/evidence';
+
+async function openEvidence(page: Page) {
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /case0001/ }).click();
+  await page.getByText('Ver evidencias').click();
+}
+
+test('alert review opens a capture and leaves unavailable entries read-only', async ({ page }) => {
+  const record = { ...alert, detectionType: 'Caída', evidenceAvailable: true };
+  const image = await page.screenshot();
+  await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+  await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+  await page.route('**/api/alerts/alert001/evidence', route => route.fulfill({ json: [
+    capture, { ...capture, id: '2', contentUrl: null, type: 'UPDATE_CAPTURE' },
+    { ...capture, id: '3', suppressedAt: location.detectedAt, contentUrl: null },
+  ] }));
+  await page.route('**' + capture.contentUrl, route => route.fulfill({ body: image, contentType: 'image/png' }));
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+  await page.getByText('Revisar alerta', { exact: true }).click();
+  await page.getByText('Ver evidencias').click();
+  await expect(page.getByText('Contenido no disponible')).toBeVisible();
+  await expect(page.getByText('Evidencia retirada')).toBeVisible();
+  await page.getByText('Ver imagen').click();
+  await expect(page.getByAltText('Captura inicial')).toBeVisible();
+  await page.getByText('Ocultar evidencias').click();
+  await expect(page.getByAltText('Captura inicial')).toHaveCount(0);
+});
+
+test('incident evidence retries an error and refreshes an empty list after denial', async ({ page }) => {
+  let status = 500;
+  await page.route(evidence, route => route.fulfill(status === 200 ? { json: [] } : { status }));
+  await openEvidence(page);
+  const panel = page.getByLabel('Evidencias multimedia');
+  await expect(panel.getByRole('alert')).toContainText('No se pudo cargar');
+  status = 403;
+  await panel.getByText('Reintentar').click();
+  await expect(panel.getByRole('alert')).toContainText('Acceso denegado');
+  status = 200;
+  await panel.getByText('Reintentar').click();
+  await expect(panel).toContainText('No hay evidencias registradas');
+});
+
+test('mobile officer requests clip through the incident and handles lost access', async ({ page }) => {
+  await session(page, 'ROLE_FIELD_OFFICER');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(list, route => route.fulfill({ json: [incident] }));
+  await page.route(evidence, route => route.fulfill({ json: [{ ...capture, id: 'clip', type: 'SELECTED_CLIP' }] }));
+  await page.route(evidence + '/clip/content', route => route.fulfill({ status: 403 }));
+  await openEvidence(page);
+  await page.getByText('Ver clip').click();
+  await expect(page.getByText(/Acceso denegado/)).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(0);
+  expect(await page.locator('html').evaluate(e => e.scrollWidth)).toBe(320);
+});
+
+test('incident clip loads in the native player and closes on refresh', async ({ page }) => {
+  const clip = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d')!;
+    const stream = canvas.captureStream(10);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const data = new Promise<Blob>(resolve => { recorder.ondataavailable = event => resolve(event.data); });
+    recorder.start();
+    context.fillRect(0, 0, 32, 32);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    recorder.stop();
+    stream.getTracks().forEach(track => track.stop());
+    return Array.from(new Uint8Array(await (await data).arrayBuffer()));
+  });
+  await page.route(evidence, route => route.fulfill({ json: [{ ...capture, id: 'clip', type: 'SELECTED_CLIP' }] }));
+  await page.route(evidence + '/clip/content', route => route.fulfill({ body: Buffer.from(clip), contentType: 'video/webm' }));
+  await openEvidence(page);
+  await page.getByText('Ver clip').click();
+  await expect(page.locator('video')).toHaveJSProperty('videoWidth', 300);
+  await page.getByText('Actualizar evidencias').click();
+  await expect(page.locator('video')).toHaveCount(0);
+});
