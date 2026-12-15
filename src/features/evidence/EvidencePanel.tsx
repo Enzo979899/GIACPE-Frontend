@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useState } from 'react';
+import { HttpError } from '../../shared/errors.ts';
+import { Button } from '../../shared/ui/Button.tsx';
+import { labels, unavailable, type Evidence, type EvidencePort, type Source } from './evidence.ts';
+
+type Props = { api: EvidencePort; source: Source; id: string; expire: () => void };
+
+function useEvidence<T>(load: (signal: AbortSignal) => Promise<T>, expire: () => void) {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState('');
+  const [attempt, retry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    load(signal).then(value => {
+      if (!signal.aborted) setData(value);
+    }).catch(failure => {
+      if (signal.aborted) return;
+      const status = failure instanceof HttpError ? failure.status : undefined;
+      if (status === 401) expire();
+      else if (status === 403) setError('Acceso denegado a las evidencias.');
+      else if (status === 404) setError('El contenido ya no está disponible.');
+      else setError('No se pudo cargar la evidencia.');
+    });
+    return () => controller.abort();
+  }, [load, expire, attempt]);
+
+  function reload() {
+    setData(undefined);
+    setError('');
+    retry(value => value + 1);
+  }
+
+  return { data, reload, failed: () => setError('No se pudo reproducir el archivo.'),
+    feedback: error ? <div role="alert" className="space-y-2">
+      <p className="text-danger">{error}</p>
+      <Button variant="secondary" onClick={reload}>Reintentar</Button>
+    </div> : !data && <p role="status">Cargando evidencias…</p> };
+}
+
+export function EvidencePanel(props: Props) {
+  const [open, toggle] = useState(false);
+  return <section aria-label="Evidencias multimedia" className="space-y-3 text-sm">
+    <Button variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>
+      {open ? 'Ocultar evidencias' : 'Ver evidencias'}
+    </Button>
+    {open && <Gallery {...props} />}
+  </section>;
+}
+
+function Gallery(props: Props) {
+  const { api, source, id, expire } = props;
+  const load = useCallback((signal: AbortSignal) => api.list(source, id, signal), [api, source, id]);
+  const list = useEvidence(load, expire);
+  const [selected, select] = useState<string>();
+  if (!list.data) return list.feedback;
+  return <>
+    {!list.data.length && <p>No hay evidencias registradas.</p>}
+    <ul className="space-y-2">
+      {list.data.map(entry => {
+        const reason = unavailable(entry);
+        const active = selected === entry.id;
+        return <li key={entry.id} className="space-y-2 rounded-md border border-line bg-ink p-3">
+          <p>{labels[entry.type]} · <time className="text-muted" dateTime={entry.capturedAt}>
+            {new Date(entry.capturedAt).toLocaleString('es-ES')}
+          </time></p>
+          {reason ? <p className="text-muted">{reason}</p> : <>
+            <Button variant="secondary" aria-expanded={active} onClick={() => select(active ? undefined : entry.id)}>
+              {active ? 'Cerrar archivo' : entry.type === 'SELECTED_CLIP' ? 'Ver clip' : 'Ver imagen'}
+            </Button>
+            {active && <Preview {...props} entry={entry} />}
+          </>}
+        </li>;
+      })}
+    </ul>
+    <Button variant="secondary" onClick={() => { select(undefined); list.reload(); }}>Actualizar evidencias</Button>
+  </>;
+}
+
+function Preview({ api, source, id, expire, entry }: Props & { entry: Evidence }) {
+  const load = useCallback((signal: AbortSignal) => api.content(source, id, entry.id, signal),
+    [api, source, id, entry.id]);
+  const media = useEvidence(load, expire);
+  if (media.feedback) return media.feedback;
+  return media.data && <Player file={media.data} entry={entry} failed={media.failed} />;
+}
+
+function Player({ file, entry, failed }: { file: Blob; entry: Evidence; failed: () => void }) {
+  const ref = useCallback((element: HTMLImageElement | HTMLVideoElement | null) => {
+    if (!element) return;
+    const url = URL.createObjectURL(file);
+    element.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const attrs = { ref, onError: failed, className: 'max-h-80 w-full rounded-md object-contain' };
+  return entry.type === 'SELECTED_CLIP'
+    ? <video {...attrs} controls playsInline aria-label={labels[entry.type]} />
+    : <img {...attrs} alt={labels[entry.type]} />;
+}

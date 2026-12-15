@@ -1,3 +1,4 @@
+import type { EvidencePort } from './features/evidence/evidence.ts';
 import type { IncidentPort } from './features/incidents/incidents.ts';
 import type { ReviewPort } from './features/review/review.ts';
 import type { AttentionPort } from './features/operations/activeAttention.ts';
@@ -19,7 +20,8 @@ import { Login } from './features/auth/Login.tsx';
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
+export function App({ evidence, incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
+  evidence: EvidencePort;
   incidents: IncidentPort;
   review: ReviewPort;
   attention: AttentionPort;
@@ -124,7 +126,7 @@ export function App({ incidents, review, attention, plans, session, zones, camer
             <Route path="/" element={
               !user ? <Login busy={busy} onSignIn={signIn} /> :
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
-                  <ConsolePage key={user.email + canViewFacility} central={canViewFacility} incidents={incidents} review={review} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
+                  <ConsolePage evidence={evidence} key={user.email + canViewFacility} central={canViewFacility} incidents={incidents} review={review} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
             } />
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>

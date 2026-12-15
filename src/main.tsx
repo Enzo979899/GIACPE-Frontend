@@ -1,3 +1,4 @@
+import { evidenceApi } from './features/evidence/evidenceApi.ts';
 import { incidentApi } from './features/incidents/incidentApi.ts';
 import { reviewApi } from './features/review/reviewApi.ts';
 import { attentionApi } from './features/operations/attentionApi.ts';
@@ -17,6 +18,6 @@ if (!root) throw new Error('Falta el contenedor de GIACPE.');
 
 createRoot(root).render(
   <BrowserRouter>
-    <App incidents={incidentApi} review={reviewApi} attention={attentionApi} plans={floorPlansApi} session={sessionApi} zones={zonesApi} cameras={camerasApi} users={usersApi} primaryZones={primaryZonesApi} />
+    <App evidence={evidenceApi} incidents={incidentApi} review={reviewApi} attention={attentionApi} plans={floorPlansApi} session={sessionApi} zones={zonesApi} cameras={camerasApi} users={usersApi} primaryZones={primaryZonesApi} />
   </BrowserRouter>,
 );
