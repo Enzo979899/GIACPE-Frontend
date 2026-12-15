@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './mockApi.ts';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 const plan = { name: 'Nuevo', id: 'new', floorId: null, enabled: false };
@@ -72,6 +72,10 @@ test('manager cannot open plan administration', async ({ page }) => {
   for (const path of ['dashboard/active-attention', 'map/markers', 'zones', 'cameras']) {
     await page.route('**/api/' + path, r => r.fulfill({ json: [] }));
   }
+  await page.route('**/api/floor-plans/old', r => r.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', floorId: 'a', enabled: true }, cameras: [], zones: [],
+  } }));
+  await page.route('**/api/floor-plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
   await setup(page, 'ROLE_MANAGER');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText('No tienes permiso para acceder a esa sección.')).toBeVisible();

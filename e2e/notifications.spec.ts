@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './mockApi.ts';
 
 const inbox = '**/api/notifications';
 const notice = { id: 'one', description: 'Intervención asignada', occurredAt: '2026-01-11T00:00:00Z' };

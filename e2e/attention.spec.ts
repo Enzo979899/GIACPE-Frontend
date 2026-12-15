@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './mockApi.ts';
 
 const location = { cameraId: 'c', zoneId: 'z', detectedAt: '2026-01-10T12:00:00Z' };
 const alert = { ...location, id: 'alert001', type: 'ALERT', status: 'PENDING', maxPriority: 'HIGH' };
@@ -29,6 +29,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('filters preserve global counts and reports open without a floor plan', async ({ page }) => {
+  await page.route('**/api/incidents/case0001/report', r => r.fulfill({ json: pendingReport }));
   await session(page, 'ROLE_GLOBAL_ADMIN');
   await page.goto('/');
   const panel = page.locator('#attention');
@@ -97,6 +98,11 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
   await zone.getByRole('button', { name: 'Incidencia · case0001 · Abierta · Baja' }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
+  await page.route(list, route => route.fulfill({ json: [incident] }));
+  await page.getByRole('button', { name: 'Actualizar' }).click();
+  await expect(page.getByRole('button', { name: /Cámara CAM01 · 0 de 1 · Prioridad Baja/ })).toBeVisible();
+  await expect(zone.getByText('Actividad de la cámara (1)')).toBeVisible();
+  await page.route(list, route => route.fulfill({ json: [alert, incident] }));
   await page.route(markers, route => route.fulfill({ status: 403 }));
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(zone.getByText('Acceso denegado.')).toBeVisible();
@@ -209,6 +215,9 @@ test('reopening the active alert leaves the archive and restores the requested d
   await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
 });
 
+const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
+  details: { resolutionRequestId: 'r1', description: 'Intervención', reason: 'Alta' } };
+
 test.describe('incident management', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
@@ -256,6 +265,24 @@ test.describe('incident management', () => {
     await expect(panel).toContainText('En curso · Sin asignar');
     await expect(page.getByLabel('Detalle operativo')).toContainText('Responsable: Sin asignar');
     expect(methods).toEqual(['POST activation', 'POST assignment', 'PUT assignment', 'DELETE assignment']);
+  });
+
+  test('external removal invalidates an open confirmation and pending request', async ({ page }) => {
+    const data = { ...incident, status: 'IN_PROGRESS', alertId: alert.id, responsibleOfficerId: 'one' as string | null };
+    await page.route(list, route => route.fulfill({ json: [data] }));
+    await page.route('**/api/incidents/case0001', route => route.fulfill({ json: data }));
+    await page.route(historyUrl, route => route.fulfill({ json: {
+      entries: data.responsibleOfficerId ? [submission] : [],
+    } }));
+    const panel = await openIncident(page);
+    await panel.getByText('Retirar asignación').click();
+    await page.getByText('Resolución de incidencia').click();
+    await expect(page.getByText('Solicitud pendiente', { exact: true })).toBeVisible();
+    data.responsibleOfficerId = null;
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(panel).toContainText('En curso · Sin asignar');
+    await expect(panel.getByText('Confirmar cambio')).toHaveCount(0);
+    await expect(page.getByText('Sin solicitudes pendientes.')).toBeVisible();
   });
 
   test('a conflict reloads the assignment without repeating the command', async ({ page }) => {
@@ -323,8 +350,6 @@ test('tracking retries independently and refreshes after activation', async ({ p
 
 test.describe('incident resolution', () => {
   const active = { ...incident, status: 'IN_PROGRESS', responsibleOfficerId: 'one', alertId: alert.id };
-  const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
-    details: { resolutionRequestId: 'r1', description: 'Intervención', reason: 'Alta' } };
 
   async function open(page: Page) {
     await page.route(list, route => route.fulfill({ json: [active] }));
@@ -590,4 +615,35 @@ test('looks up a completed report on mobile after a failed read', async ({ page 
   await expect(page.getByText(/Autor · central1/)).toBeVisible();
   await expect(page.getByText('Completar informe')).toHaveCount(0);
   expect(await page.locator('html').evaluate(e => e.scrollWidth)).toBe(320);
+});
+
+test('officer can clear a camera filter after losing the last assignment there', async ({ page }) => {
+  await session(page, 'ROLE_FIELD_OFFICER');
+  await page.route(list, route => route.fulfill({ json: [incident] }));
+  await page.goto('/');
+  const panel = page.locator('#attention');
+  const camera = panel.getByLabel('Cámara');
+  await camera.selectOption('c');
+  await page.route(list, route => route.fulfill({ json: [{ ...incident, id: 'case0002', cameraId: 'other' }] }));
+  await page.getByRole('button', { name: 'Actualizar' }).click();
+  await expect(panel.getByText(/Sin resultados/)).toBeVisible();
+  await expect(camera.locator('option:checked')).toHaveText('Cámara fuera del listado');
+  await camera.selectOption('');
+  await expect(panel.getByRole('button', { name: /case0002/ })).toBeVisible();
+});
+
+test('portable MP4 evidence opens in the native player', async ({ page }) => {
+  const { readFile } = await import('node:fs/promises');
+  const clip = await readFile(new URL('./fixtures/selected-clip.mp4', import.meta.url));
+  await page.route(evidence, route => route.fulfill({ json: [{ ...capture, id: 'clip', type: 'SELECTED_CLIP' }] }));
+  await page.route(evidence + '/clip/content', route => route.fulfill({ body: clip, contentType: 'video/mp4' }));
+  await openEvidence(page);
+  await page.getByText('Ver clip').click();
+  const player = page.locator('video');
+  await expect(player).toBeVisible();
+  await expect(player).toHaveAttribute('controls', '');
+  const supported = await player.evaluate(element => (element as HTMLVideoElement).canPlayType('video/mp4; codecs="avc1.42E01E"'));
+  if (supported) await expect.poll(() => player.evaluate(element => (element as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
+  await page.getByText('Actualizar evidencias').click();
+  await expect(player).toHaveCount(0);
 });

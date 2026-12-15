@@ -13,5 +13,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --port 5174',
     url: baseURL,
+    env: { GIACPE_BACKEND_URL: 'http://127.0.0.1:1' },
   },
 });

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { expect, test } from './mockApi.ts';
+import type { Page } from './mockApi.ts';
 
 const activeZone = { id: 'north', name: 'Norte', status: 'ACTIVE' };
 const inactiveZone = { id: 'south', name: 'Sur', status: 'INACTIVE' };
@@ -85,6 +85,7 @@ test('manager can view zones and cameras without editing controls', async ({ pag
 
 test('field officer cannot access facility navigation or routes', async ({ page }) => {
   await mockSession(page, 'ROLE_FIELD_OFFICER');
+  await page.route('**/api/dashboard/active-attention', route => route.fulfill({ json: [] }));
   const facilityRequests: string[] = [];
   await page.route(/\/api\/(zones|cameras)/, (route) => {
     facilityRequests.push(route.request().url());

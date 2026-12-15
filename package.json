@@ -9,7 +9,11 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run src",
-    "test:e2e": "playwright test"
+    "test:cycle": "node e2e/real/run.mjs",
+    "test:e2e": "playwright test",
+    "test:coverage": "node e2e/coverage.mjs",
+    "test:cross": "playwright test -c playwright.cross.config.ts",
+    "test:mobile": "playwright test -c playwright.mobile.config.ts"
   },
   "dependencies": {
     "axios": "^1.21.1",

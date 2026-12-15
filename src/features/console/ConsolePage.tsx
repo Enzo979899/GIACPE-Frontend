@@ -9,7 +9,7 @@ import { ReviewPanel } from '../review/ReviewPanel.tsx';
 import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, Overview, Detail } from '../operations/AttentionPanel.tsx';
 import { useAttention } from '../operations/useAttention.ts';
-import { keyOf, markerEntries, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
+import { keyOf, activeEntries, activeMarkers, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -47,11 +47,12 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
   const [reportId, setReportId] = useState<string>();
   const [reports, setReports] = useState(false);
-  const entries = feed.list.data ?? [];
+  const entries = activeEntries(feed.list.data ?? []);
   const pending = feed.summary.data?.pendingReports ?? [];
   const items = reports ? pending : entries.filter(e => matches(e, filters));
-  const group = context?.marker ? feed.markers.data?.find(m => m.cameraId === context.cameraId) : undefined;
-  const members = context?.marker ? markerEntries(group, entries) : undefined;
+  const markers = activeMarkers(feed.markers.data ?? [], entries);
+  const group = context?.marker ? markers.find(m => m.cameraId === context.cameraId) : undefined;
+  const members = context?.marker ? group?.members ?? [] : undefined;
   const cases = members ?? [...entries, ...pending];
   const item = cases.find(e => keyOf(e) === active);
   if (active && !item) setActive(undefined);
@@ -101,10 +102,12 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     }
     requestAnimationFrame(() => document.getElementById('operational-detail')?.focus());
   }
+  const intervention = item && 'type' in item && item.type === 'INCIDENT'
+    ? [item.id, item.status, item.responsibleOfficerId].join(':') : undefined;
   const detail = item && <div tabIndex={-1} id="operational-detail">
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
     {central && 'type' in item && item.type === 'INCIDENT' && (managing === item.id
-      ? <IncidentPanel key={item.id} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
+      ? <IncidentPanel key={intervention} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
           updateResolution(value => value + 1);
           updateHistory(value => value + 1);
           feed.reload();
@@ -112,7 +115,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
       : <Button onClick={() => manage(item.id)}>Gestionar incidencia</Button>)}
     {'type' in item && item.type === 'INCIDENT' && (central || item.status === 'IN_PROGRESS') &&
       <ResolutionPanel key={'resolution-' + item.id} id={item.id} api={incidents} expire={onExpired}
-        central={central} inProgress={item.status === 'IN_PROGRESS'} revision={resolutionRevision}
+        central={central} inProgress={item.status === 'IN_PROGRESS'} revision={intervention + ':' + resolutionRevision}
         refresh={closed => {
           if (closed) {
             setClosedId(item.id);
@@ -122,7 +125,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
           feed.reload();
         }} />}
     {'type' in item && item.type === 'INCIDENT' &&
-      <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={historyRevision} />}
+      <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={intervention + ':' + historyRevision} />}
     {'type' in item && item.type === 'INCIDENT' &&
       <EvidencePanel key={'evidence-' + item.id} api={evidence} source="incidents" id={item.id} expire={onExpired} />}
     {central && 'type' in item && item.type === 'ALERT' &&
@@ -193,7 +196,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
           <Button variant="secondary" className="lg:hidden" aria-expanded={!hidePlan}
             onClick={() => setHidePlan(!hidePlan)}>{hidePlan ? 'Mostrar plano' : 'Ocultar plano'}</Button>
           <div className={hidePlan ? 'hidden lg:grid' : 'grid min-w-0'}>
-          <FloorViewer caseKey={active} target={item?.cameraId} markers={feed.markers.data ?? []}
+          <FloorViewer caseKey={active} target={item?.cameraId} markers={markers}
             filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired} zones={data} cameras={cameraRecords.data ?? []}
             zoneId={selected?.id} cameraId={selection?.cameraId}
             onZone={zoneId => select({ zoneId })} onCamera={camera => {
@@ -233,7 +236,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
                 {context?.marker && feed.markers.error && <p className="text-danger">{feed.markers.error}</p>}
                 {context?.marker && !related.length && <p>Sin situaciones disponibles para esta cámara.</p>}
                 {feed.list.error && <p className="text-danger">{feed.list.error}</p>}
-                {related.length > 0 && <p>Prioridad máxima: {priorities[related[0].maxPriority]}</p>}
+                {related.length > 0 && <p>Prioridad máxima: {priorities[group?.maxPriority ?? related[0].maxPriority]}</p>}
                 <div className="max-h-60 overflow-auto">
                   {related.map(e => <button key={keyOf(e)} onClick={() => pick(e, context?.marker)}
                     className="block min-h-11 w-full cursor-pointer text-left text-sm hover:bg-ink">
