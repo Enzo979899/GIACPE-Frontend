@@ -65,6 +65,7 @@ test('officer uses only the scoped list on a narrow screen', async ({ page }) =>
 });
 
 test('locates the selected camera, shows totals and retains the image on refresh', async ({ page }) => {
+  await page.route('**/api/incidents/**', route => route.fulfill({ status: 404 }));
   const image = await page.screenshot();
   let images = 0;
   await page.route('**/api/floors', route => route.fulfill({ json: ['1','2'].map(id =>
@@ -87,10 +88,20 @@ test('locates the selected camera, shows totals and retains the image on refresh
   const marker = page.getByRole('button', { name: /Cámara CAM01 · 1 de 2/ });
   await expect(marker).toHaveAttribute('aria-pressed', 'true');
   await marker.click();
-  await expect(page.getByText('Actividad de la cámara (2)')).toBeVisible();
+  await expect(page.getByText('Actividad de la cámara (2)')).toBeFocused();
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   expect(images).toBe(2);
+  const zone = page.getByLabel('Detalle de zona');
+  await zone.getByRole('button', { name: 'Alerta · alert001 · Pendiente · Alta' }).press('Enter');
+  await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
+  await zone.getByRole('button', { name: 'Incidencia · case0001 · Abierta · Baja' }).click();
+  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
+  await page.route(markers, route => route.fulfill({ status: 403 }));
+  await page.getByRole('button', { name: 'Actualizar' }).click();
+  await expect(zone.getByText('Acceso denegado.')).toBeVisible();
+  await expect(page.getByLabel('Detalle operativo')).toHaveCount(0);
+  await expect(zone.getByRole('button', { name: /case0001/ })).toHaveCount(0);
 
   const panel = page.locator('#attention');
   await panel.getByText('Limpiar filtros').click();

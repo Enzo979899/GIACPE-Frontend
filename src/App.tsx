@@ -37,10 +37,10 @@ export function App({ notifications, archive, evidence, incidents, review, atten
 }) {
   const [user, setUser] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
-  const [sessionError, setSessionError] = useState(false);
+  const [sessionError, setSessionError] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const canEditFacility = user?.roles.includes('ROLE_GLOBAL_ADMIN') ?? false;
   const canViewFacility = canEditFacility || Boolean(user?.roles.includes('ROLE_MANAGER'));
 
@@ -51,11 +51,20 @@ export function App({ notifications, archive, evidence, incidents, review, atten
     setMessage('La sesión ha caducado. Vuelve a entrar.');
   }, []);
 
-  const checkSession = useCallback(() => {
-    session.current().then(setUser, () => setSessionError(true)).finally(() => setChecking(false));
-  }, [session]);
-
-  useEffect(() => { checkSession(); }, [checkSession]);
+  useEffect(() => {
+    if (!checking) return;
+    let current = true;
+    session.current().then(account => {
+      if (current) setUser(account);
+    }, error => {
+      if (current) setSessionError(error instanceof HttpError && error.status === 403
+        ? 'Acceso denegado. No se pudo recuperar la sesión.'
+        : 'No se pudo comprobar la sesión. Comprueba que GIACPE está en marcha.');
+    }).finally(() => {
+      if (current) setChecking(false);
+    });
+    return () => { current = false; };
+  }, [checking, session]);
 
   async function signIn(credentials: Credentials) {
     setBusy(true);
@@ -121,15 +130,16 @@ export function App({ notifications, archive, evidence, incidents, review, atten
         {canEditFacility && <NavLink to="/planos">Planos</NavLink>}
         <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
       </nav>}
+      {user && !canViewCases && <p role="alert">Tu cuenta no tiene acceso a la consola.</p>}
+      {canViewCases && state?.denied && <p role="alert">No tienes permiso para acceder a esa sección.</p>}
       {message && <p role="status">{message}</p>}
       {checking && <p role="status">Comprobando sesión…</p>}
       {sessionError && (
         <>
-          <p role="alert">No se pudo comprobar la sesión. Comprueba que GIACPE está en marcha.</p>
+          <p role="alert">{sessionError}</p>
           <Button variant="secondary" onClick={() => {
             setChecking(true);
-            setSessionError(false);
-            void checkSession();
+            setSessionError('');
           }}>Volver a comprobar</Button>
         </>
       )}
@@ -150,7 +160,9 @@ export function App({ notifications, archive, evidence, incidents, review, atten
               <Route path="/camaras" element={<CamerasPage api={cameras} zonesApi={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
               {canEditFacility && <Route path="/planos" element={<PlansPage cameras={cameras} zones={zones} api={plans} onExpired={expireSession} />} />}
             </>}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace state={{
+              denied: Boolean(user) && ['/archivo', '/usuarios', '/zonas', '/camaras', '/zonas-principales', '/planos'].includes(pathname),
+            }} />} />
           </Routes>
         </>
       )}

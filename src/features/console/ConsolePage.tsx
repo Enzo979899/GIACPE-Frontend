@@ -9,7 +9,7 @@ import { ReviewPanel } from '../review/ReviewPanel.tsx';
 import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, Overview, Detail } from '../operations/AttentionPanel.tsx';
 import { useAttention } from '../operations/useAttention.ts';
-import { keyOf, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
+import { keyOf, markerEntries, states, type Item, matches, validRange, types, priorities, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -36,7 +36,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const { data = [], loading, loadError, reload } = useRecords(load, onExpired);
   const loadCameras = useCallback(async () => central ? cameras.list() : [], [central, cameras]);
   const cameraRecords = useRecords(loadCameras, onExpired);
-  const [context, setContext] = useState<{ zoneId: string | null; cameraId?: string }>();
+  const [context, setContext] = useState<{ zoneId: string | null; cameraId?: string; marker?: boolean }>();
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
@@ -50,13 +50,16 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const entries = feed.list.data ?? [];
   const pending = feed.summary.data?.pendingReports ?? [];
   const items = reports ? pending : entries.filter(e => matches(e, filters));
-  const item = [...entries, ...pending].find(e => keyOf(e) === active);
+  const group = context?.marker ? feed.markers.data?.find(m => m.cameraId === context.cameraId) : undefined;
+  const members = context?.marker ? markerEntries(group, entries) : undefined;
+  const cases = members ?? [...entries, ...pending];
+  const item = cases.find(e => keyOf(e) === active);
   if (active && !item) setActive(undefined);
   const selection = item ?? context;
   const selected = selection ? data.find(zone => zone.id === selection.zoneId) : data[0];
   const assigned = cameraRecords.data?.filter(camera => camera.zoneId === selected?.id);
-  const related = selection?.cameraId ? entries.filter(e => e.cameraId === selection.cameraId)
-    : entries.filter(e => e.zoneId === selected?.id);
+  const related = members ?? (selection?.cameraId ? entries.filter(e => e.cameraId === selection.cameraId)
+    : entries.filter(e => e.zoneId === selected?.id));
   const names = {
     zones: Object.fromEntries(data.map(z => [z.id, z.name])),
     cameras: Object.fromEntries((cameraRecords.data ?? []).map(c => [c.id, c.technicalReference])),
@@ -86,8 +89,8 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     setFilters(next);
     select();
   }
-  function pick(next: Item) {
-    setContext(undefined);
+  function pick(next: Item, fromMarker = false) {
+    if (!fromMarker) setContext(undefined);
     setHidePlan(false);
     manage(undefined);
     setActive(keyOf(next));
@@ -193,7 +196,10 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
           <FloorViewer caseKey={active} target={item?.cameraId} markers={feed.markers.data ?? []}
             filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired} zones={data} cameras={cameraRecords.data ?? []}
             zoneId={selected?.id} cameraId={selection?.cameraId}
-            onZone={zoneId => select({ zoneId })} onCamera={selectCamera} />
+            onZone={zoneId => select({ zoneId })} onCamera={camera => {
+              select({ zoneId: camera.zoneId, cameraId: camera.id, marker: true });
+              requestAnimationFrame(() => document.getElementById('camera-activity')?.focus());
+            }} />
           </div>
 
           <section aria-label="Detalle de zona" aria-live="polite" className="space-y-4 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
@@ -223,13 +229,15 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
             </ul>
             {feed.list.data && (selected || selection?.cameraId) && (
               <section className="space-y-2 border-t border-line pt-3">
-                <h3>{selection?.cameraId ? 'Actividad de la cámara' : 'Actividad de la zona'} ({related.length})</h3>
+                <h3 id="camera-activity" tabIndex={-1}>{selection?.cameraId ? 'Actividad de la cámara' : 'Actividad de la zona'} ({related.length})</h3>
+                {context?.marker && feed.markers.error && <p className="text-danger">{feed.markers.error}</p>}
+                {context?.marker && !related.length && <p>Sin situaciones disponibles para esta cámara.</p>}
                 {feed.list.error && <p className="text-danger">{feed.list.error}</p>}
                 {related.length > 0 && <p>Prioridad máxima: {priorities[related[0].maxPriority]}</p>}
                 <div className="max-h-60 overflow-auto">
-                  {related.map(e => <button key={keyOf(e)} onClick={() => pick(e)}
+                  {related.map(e => <button key={keyOf(e)} onClick={() => pick(e, context?.marker)}
                     className="block min-h-11 w-full cursor-pointer text-left text-sm hover:bg-ink">
-                    {types[e.type]} · {e.id.slice(0, 8)} · {priorities[e.maxPriority]}
+                    {types[e.type]} · {e.id.slice(0, 8)} · {states[e.status]} · {priorities[e.maxPriority]}
                   </button>)}
                 </div>
                 {selection && <Button variant="secondary" onClick={() => select()}>Limpiar selección</Button>}

@@ -55,10 +55,19 @@ de Spring. Las fechas se introducen en hora local, con inicio incluido y fin
 excluido. El resumen conserva los totales globales. En el plano, la fracción
 indica cuántos casos coinciden con el filtro sobre el total de la cámara.
 
+Pulsa un marcador de cámara o selecciónalo con Intro. El foco pasa a su
+actividad. Elige una alerta o incidencia por identificador, estado y prioridad
+para abrir su detalle. Se incluyen los casos de la cámara fuera del filtro.
+Solo se ofrecen situaciones presentes tanto en el marcador como en el listado
+autorizado. Si desaparecen de cualquiera de los dos, se cierra el detalle
+abierto desde ese marcador.
+
 La consola vuelve a consultar los datos 15 segundos después de cada ciclo,
 al recuperar la visibilidad y al pulsar Actualizar. Una advertencia identifica
 la última información válida si falla una consulta. La sesión caducada
-devuelve al inicio de sesión.
+devuelve al inicio de sesión. Si se deniega el acceso a una sección, la
+consola muestra un aviso. Si se rechaza la recuperación de la sesión, puedes
+volver a comprobarla sin cargar las vistas protegidas.
 
 Para comprobar el panel sin Spring, ejecuta
 `npm run test:e2e -- attention.spec.ts console.spec.ts`.

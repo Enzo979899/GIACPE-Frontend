@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { elapsed, keyOf, matches, validRange, type Entry } from './activeAttention.ts';
+import { elapsed, keyOf, markerEntries, matches, validRange, type Entry } from './activeAttention.ts';
 import { attentionApi } from './attentionApi.ts';
 import { readJson } from '../../shared/http/client.ts';
 
@@ -41,4 +41,13 @@ test('handles clock skew and missing timestamps', () => {
   expect(elapsed(item.detectedAt, 0)).toBe('0 min');
   expect(elapsed(item.detectedAt, Date.parse(item.detectedAt) + 3900000)).toBe('1 h 5 min');
   expect(elapsed('invalid', 0)).toBe('Fecha desconocida');
+});
+
+test('marker access requires matching camera, type and id and uses current list data', () => {
+  const group = { cameraId: 'c', total: 1, maxPriority: item.maxPriority, members: [item] };
+  const current = { ...item, maxPriority: 'LOW' as const };
+  expect(markerEntries(group, [current, { ...item, type: 'INCIDENT' },
+    { ...item, cameraId: 'other' }, { ...item, id: '2' }])).toEqual([current]);
+  expect(markerEntries(undefined, [item])).toEqual([]);
+  expect(markerEntries(group, [])).toEqual([]);
 });
