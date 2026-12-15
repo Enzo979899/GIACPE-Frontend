@@ -9,7 +9,19 @@ export type Incident = Pick<Entry, 'id' | 'responsibleOfficerId'> & {
 export type Change = { action: 'activate' } | { action: 'remove' }
   | { action: 'assign' | 'reassign'; officerId: string };
 
+export type HistoryEntry = {
+  source: 'DETECTION' | 'DETECTION_COMMUNICATION' | 'ALERT_HISTORY' | 'AUDIT';
+  type: string;
+  occurredAt: string;
+  detectedAt: string | null;
+  receivedAt: string | null;
+  recovered: boolean | null;
+  actorId: string | null;
+  details: Record<string, unknown>;
+};
+
 export interface IncidentPort {
+  history(id: string): Promise<{ entries: HistoryEntry[] }>;
   detail(id: string): Promise<Incident>;
   officers(): Promise<FieldOfficerOption[]>;
   change(id: string, change: Change): Promise<Incident>;

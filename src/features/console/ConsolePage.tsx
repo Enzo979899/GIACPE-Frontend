@@ -1,3 +1,4 @@
+import { IncidentHistory } from '../incidents/IncidentHistory.tsx';
 import { IncidentPanel } from '../incidents/IncidentPanel.tsx';
 import type { IncidentPort } from '../incidents/incidents.ts';
 import { ReviewPanel } from '../review/ReviewPanel.tsx';
@@ -34,6 +35,7 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
+  const [historyRevision, updateHistory] = useState(0);
   const [managing, manage] = useState<string>();
   const [reviewing, setReviewing] = useState<{ id?: string; revision: number }>();
   const [reports, setReports] = useState(false);
@@ -85,8 +87,13 @@ export function ConsolePage({ incidents, review, attention, central, plans, zone
   const detail = item && <div tabIndex={-1} id="operational-detail">
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
     {central && 'type' in item && item.type === 'INCIDENT' && (managing === item.id
-      ? <IncidentPanel key={item.id} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={feed.reload} />
+      ? <IncidentPanel key={item.id} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
+          updateHistory(value => value + 1);
+          feed.reload();
+        }} />
       : <Button onClick={() => manage(item.id)}>Gestionar incidencia</Button>)}
+    {'type' in item && item.type === 'INCIDENT' &&
+      <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={historyRevision} />}
     {central && 'type' in item && item.type === 'ALERT' &&
       <Button onClick={() => openReview(item.id)}>Revisar alerta</Button>}
   </div>;

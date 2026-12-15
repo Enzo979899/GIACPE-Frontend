@@ -5,6 +5,7 @@ import type { Incident, IncidentPort } from './incidents.ts';
 const path = (id: string) => '/api/incidents/' + encodeURIComponent(id);
 
 export const incidentApi: IncidentPort = {
+  history: id => readJson(path(id) + '/history'),
   detail: id => readJson<Incident>(path(id)),
   officers: primaryZonesApi.listOfficers,
   change(id, change) {

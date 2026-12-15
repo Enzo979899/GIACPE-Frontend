@@ -260,3 +260,49 @@ test.describe('incident management', () => {
     await expect(panel).toContainText('Abierta · Luis');
   });
 });
+
+const historyUrl = '**/api/incidents/case0001/history';
+const occurredAt = '2026-01-10T12:06:00Z';
+const activation = { source: 'AUDIT', type: 'INCIDENT_ACTIVATED', occurredAt, details: {} };
+
+test('assigned officer sees recovered detections and operations in server order on mobile', async ({ page }) => {
+  await session(page, 'ROLE_FIELD_OFFICER');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(list, route => route.fulfill({ json: [incident] }));
+  await page.route(historyUrl, route => route.fulfill({ json: { entries: [
+    { source: 'DETECTION', type: 'INICIO', detectedAt: location.detectedAt, receivedAt: occurredAt,
+      occurredAt, recovered: true, details: { detectionType: 'Caída' } },
+    activation,
+  ] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /case0001/ }).click();
+  await page.getByText('Ver seguimiento').click();
+  const events = page.getByLabel('Seguimiento de incidencia').getByRole('listitem');
+  await expect(events).toHaveText([/Evento recuperado.*Detección:.*Recepción:.*Caída/, /Operación.*Intervención activada/]);
+  await expect(events.first().locator('time').first()).toHaveAttribute('datetime', location.detectedAt);
+  await expect(events.first().locator('time').last()).toHaveAttribute('datetime', occurredAt);
+  await expect(page.getByText('Gestionar incidencia')).toHaveCount(0);
+  expect(await page.locator('html').evaluate(e => e.scrollWidth)).toBe(320);
+});
+
+test('tracking retries independently and refreshes after activation', async ({ page }) => {
+  let active = false;
+  await page.route("**/api/auth/csrf", route => route.fulfill({ json: { headerName: "X-CSRF", token: "test" } }));
+  await page.route("**/api/users/field-officers", route => route.fulfill({ json: [] }));
+  const data = { ...incident, alertId: alert.id };
+  await page.route('**/api/incidents/case0001', route => route.fulfill({ json: data }));
+  await page.route('**/api/incidents/case0001/activation', route => {
+    active = true;
+    return route.fulfill({ json: { ...data, status: 'IN_PROGRESS' } });
+  });
+  await page.route(historyUrl, route => route.fulfill({ json: { entries: active ? [activation] : [] } }));
+  await page.route(historyUrl, route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /case0001/ }).click();
+  await page.getByText('Ver seguimiento').click();
+  await page.getByText('Reintentar seguimiento').click();
+  await expect(page.getByText('Sin eventos registrados.')).toBeVisible();
+  await page.getByText('Gestionar incidencia').click();
+  await page.getByText('Activar intervención').click();
+  await expect(page.getByLabel('Seguimiento de incidencia')).toContainText('Intervención activada');
+});
