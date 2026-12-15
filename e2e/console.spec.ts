@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
   await page.route('**/api/dashboard/active-attention', route => route.fulfill({ json: [] }));
   await page.route('**/api/dashboard/summary', route => route.fulfill({ json: {
     pendingAlerts: 0, activeIncidents: 0, pendingHumanReports: 0, pendingReports: [],

@@ -63,6 +63,14 @@ devuelve al inicio de sesión.
 Para comprobar el panel sin Spring, ejecuta
 `npm run test:e2e -- attention.spec.ts console.spec.ts`.
 
+## Notificaciones
+
+En la cabecera, Notificaciones muestra cuántos avisos personales quedan pendientes.
+Abrir la bandeja conserva su estado. Pulsa «Marcar como leída» para registrar
+la lectura sin modificar la alerta o incidencia. La bandeja se actualiza cada
+15 segundos mientras la pestaña está visible y al volver a ella. Si falla la
+consulta, se indica que los datos pueden estar desactualizados.
+
 ## Revisión de alertas
 
 Los gestores y administradores globales pueden abrir Revisión de alertas
