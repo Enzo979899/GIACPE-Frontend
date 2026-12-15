@@ -1,4 +1,5 @@
 const actions: Record<string, string> = {
+  CASE_ARCHIVED: 'Caso archivado',
   INICIO: 'Inicio',
   ACTUALIZACION: 'Actualización',
   FIN: 'Fin',

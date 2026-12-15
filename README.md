@@ -134,3 +134,14 @@ Revisa el texto antes de confirmar. El informe es definitivo y conserva la
 resolución y la prioridad histórica. Si el envío falla, el borrador permanece
 mientras sigas en el panel. Ante un conflicto, pulsa **Actualizar informe**
 para consultar la versión registrada. El servidor valida la autorización.
+
+### Archivo de casos
+
+En **Menú → Archivo de casos**, central puede consultar alertas e incidencias archivadas.
+Los efectivos solo ven las incidencias que les devuelve el servidor según sus permisos.
+Selecciona **Ver historial** para consultar la fecha de archivo y la cronología.
+
+Como administrador global, elige Alertas o Incidencias e introduce el UUID de una alerta
+descartada o de una incidencia resuelta. Para una alerta confirmada, utiliza el UUID de
+su incidencia resuelta. Pulsa **Revisar antes de archivar**, comprueba el caso y selecciona
+**Confirmar archivo**. El archivo es lógico y conserva el historial y las referencias.
