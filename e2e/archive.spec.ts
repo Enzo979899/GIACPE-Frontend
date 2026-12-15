@@ -45,13 +45,34 @@ test('open incident cannot be archived', async ({ page }) => {
   await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
 });
 
-test('conflict keeps the case visible without reporting success', async ({ page }) => {
+test('a pending archive keeps the selected case visible until a conflict is reported', async ({ page }) => {
   await setup(page);
-  await page.route('**/api/incidents/' + id + '/archive', route => route.fulfill({ status: 409 }));
-  await page.getByText('Revisar antes de archivar').click();
-  await page.getByText('Confirmar archivo').click();
+  let respond!: () => void;
+  const pending = new Promise<void>(resolve => { respond = resolve; });
+  const path = '**/api/incidents/' + id + '/archive';
+  await page.route(path, async route => {
+    await pending;
+    await route.fulfill({ status: 409 });
+  });
+  const review = page.getByRole('button', { name: /Revisar antes de archivar/ });
+  const apply = page.getByRole('button', { name: 'Aplicar filtros' });
+  const clear = page.getByRole('button', { name: 'Limpiar filtros' });
+  await review.click();
+  const request = page.waitForRequest(path);
+  await page.getByRole('button', { name: 'Confirmar archivo' }).click();
+  await request;
+  try {
+    await expect(apply).toBeDisabled();
+    await expect(clear).toBeDisabled();
+    await expect(review).toBeDisabled();
+  } finally {
+    respond();
+  }
   await expect(page.getByRole('alert')).toContainText('descartado o resuelto');
   await expect(page.getByText(/correctamente/)).toHaveCount(0);
+  await expect(apply).toBeEnabled();
+  await expect(clear).toBeEnabled();
+  await expect(review).toBeEnabled();
 });
 
 for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {

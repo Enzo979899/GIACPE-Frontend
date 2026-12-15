@@ -46,6 +46,12 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
 
   await page.goto('/usuarios');
   await page.getByText('Preautorizar o renovar').click();
+  for (const name of ['Generar invitación', 'Renovar enlace']) {
+    const button = page.getByRole('button', { name });
+    const gap = await button.evaluate(element =>
+      element.closest('form')!.getBoundingClientRect().right - element.getBoundingClientRect().right);
+    expect(Math.abs(gap)).toBeLessThan(1);
+  }
   await page.getByLabel('Nombre').fill(officer.name);
   await page.getByLabel('Correo electrónico').fill(officer.email);
   await page.getByLabel('Rol').selectOption(officer.role);

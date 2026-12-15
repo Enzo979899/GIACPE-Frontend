@@ -24,7 +24,7 @@ export function Login({ onSignIn, busy }: { onSignIn: (credentials: Credentials)
         <Field label="Contraseña">
           <input name="password" type="password" autoComplete="current-password" required />
         </Field>
-        <Button type="submit" disabled={busy}>Entrar</Button>
+        <Button type="submit" className="justify-self-start" disabled={busy}>Entrar</Button>
       </form>
     </Panel>
   );

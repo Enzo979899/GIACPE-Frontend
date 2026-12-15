@@ -38,6 +38,7 @@
 }
 
 @layer components {
+  .ui-button { @apply justify-self-start; }
   .facility-actions {
     @apply flex flex-wrap items-center justify-end gap-2;
   }

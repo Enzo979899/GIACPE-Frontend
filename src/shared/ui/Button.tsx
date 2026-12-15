@@ -12,7 +12,7 @@ export function Button({ variant = 'primary', type = 'button', className = '', .
   return (
     <button
       type={type}
-      className={`min-h-10 justify-self-start rounded-md border px-4 py-2 text-sm font-semibold
+      className={`ui-button min-h-10 rounded-md border px-4 py-2 text-sm font-semibold
         enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${variants[variant]} ${className}`}
       {...props}
     />
