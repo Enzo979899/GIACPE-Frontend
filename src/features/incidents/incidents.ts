@@ -1,3 +1,4 @@
+import type { Resolution } from './resolution.ts';
 import type { Entry } from '../operations/activeAttention.ts';
 import type { FieldOfficerOption } from '../users/users.ts';
 
@@ -21,6 +22,7 @@ export type HistoryEntry = {
 };
 
 export interface IncidentPort {
+  resolve(id: string, command: Resolution): Promise<void>;
   history(id: string): Promise<{ entries: HistoryEntry[] }>;
   detail(id: string): Promise<Incident>;
   officers(): Promise<FieldOfficerOption[]>;
