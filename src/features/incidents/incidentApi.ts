@@ -1,6 +1,6 @@
 import type { HumanReport } from './report.ts';
 import { readJson, write } from '../../shared/http/client.ts';
-import { primaryZonesApi } from '../users/primaryZonesApi.ts';
+import { floorAssignmentsApi } from '../users/floorAssignmentsApi.ts';
 import type { Incident, IncidentPort } from './incidents.ts';
 
 const path = (id: string) => '/api/incidents/' + encodeURIComponent(id);
@@ -20,7 +20,7 @@ export const incidentApi: IncidentPort = {
   },
   history: id => readJson(path(id) + '/history'),
   detail: id => readJson<Incident>(path(id)),
-  officers: primaryZonesApi.listOfficers,
+  officers: floorAssignmentsApi.listOfficers,
   change(id, change) {
     const assignment = path(id) + '/assignment';
     switch (change.action) {

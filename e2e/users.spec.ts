@@ -89,7 +89,7 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
 });
 
 for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
-  test(`${role} consults, assigns, changes and removes a primary zone`, async ({ page }) => {
+  test(`${role} consults, assigns, changes and removes a floor assignment`, async ({ page }) => {
     await page.route('**/api/auth/me', (route) => route.fulfill({
       json: { email: 'account@example.test', roles: [`ROLE_${role}`] },
     }));
@@ -99,42 +99,42 @@ for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
       return route.fulfill({ json: [{ ...officer, activationStatus: 'ACTIVATED', enabled: true }] });
     });
     await page.route('**/api/users/field-officers', (route) => route.fulfill({
-      json: [{ id: officerId, name: officer.name, primaryZoneId: null }],
+      json: [{ id: officerId, name: officer.name, floorId: null }],
     }));
-    await page.route('**/api/zones', (route) => route.fulfill({ json: [
-      { id: 'north', name: 'Norte', status: 'ACTIVE' },
-      { id: 'south', name: 'Sur', status: 'ACTIVE' },
+    await page.route('**/api/floors', (route) => route.fulfill({ json: [
+      { id: 'north', name: 'Norte', enabled: true },
+      { id: 'south', name: 'Sur', enabled: true },
     ] }));
-    for (const path of ['floors', 'cameras', 'dashboard/active-attention', 'map/markers']) {
+    for (const path of ['floors?activeOnly=true', 'cameras', 'dashboard/active-attention', 'map/markers']) {
       await page.route('**/api/' + path, route => route.fulfill({ json: [] }));
     }
     await page.route('**/api/dashboard/summary', route => route.fulfill({
       json: { pendingAlerts: 0, activeIncidents: 0, pendingHumanReports: 0, pendingReports: [] },
     }));
-    let zoneId: string | null = null;
-    await page.route(`**/api/users/${officerId}/primary-zone`, (route) => {
+    let floorId: string | null = null;
+    await page.route(`**/api/users/${officerId}/floor`, (route) => {
       const request = route.request();
-      if (request.method() === 'GET') return route.fulfill({ json: { zoneId } });
+      if (request.method() === 'GET') return route.fulfill({ json: { floorId } });
       expect(request.headers()['x-csrf-token']).toBe('test-token');
-      if (request.method() === 'PUT') zoneId = request.postDataJSON().zoneId;
+      if (request.method() === 'PUT') floorId = request.postDataJSON().floorId;
       else {
         expect(request.method()).toBe('DELETE');
-        zoneId = null;
+        floorId = null;
       }
       return route.fulfill({ status: 204 });
     });
 
-    await page.goto('/zonas-principales');
+    await page.goto('/asignaciones');
     await page.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(officerId);
-    await expect(page.getByText('Asignación actual: Sin zona principal')).toBeVisible();
-    await page.getByLabel('Nueva zona principal').selectOption('north');
-    await page.getByRole('button', { name: 'Asignar zona' }).click();
+    await expect(page.getByText('Asignación actual: Sin planta')).toBeVisible();
+    await page.getByLabel('Nueva planta').selectOption('north');
+    await page.getByRole('button', { name: 'Asignar planta' }).click();
     await expect(page.getByText('Asignación actual: Norte')).toBeVisible();
-    await page.getByLabel('Nueva zona principal').selectOption('south');
-    await page.getByRole('button', { name: 'Cambiar zona' }).click();
+    await page.getByLabel('Nueva planta').selectOption('south');
+    await page.getByRole('button', { name: 'Cambiar planta' }).click();
     await expect(page.getByText('Asignación actual: Sur')).toBeVisible();
-    await page.getByRole('button', { name: 'Retirar zona' }).click();
-    await expect(page.getByText('Asignación actual: Sin zona principal')).toBeVisible();
+    await page.getByRole('button', { name: 'Retirar planta' }).click();
+    await expect(page.getByText('Asignación actual: Sin planta')).toBeVisible();
     if (role === 'MANAGER') {
       await page.goto('/usuarios');
       await expect(page).toHaveURL('/');

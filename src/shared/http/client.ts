@@ -5,7 +5,9 @@ const http = axios.create({ headers: { 'Cache-Control': 'no-cache' } });
 
 http.interceptors.response.use(undefined, (error: unknown) => {
   if (axios.isAxiosError(error) && error.response) {
-    throw new HttpError(error.response.status);
+    const { status, data } = error.response;
+    const detail = data?.detail ?? data?.message;
+    throw new HttpError(status, typeof detail === 'string' ? detail : undefined);
   }
   throw error;
 });

@@ -16,7 +16,7 @@ import { Button } from '../../shared/ui/Button.tsx';
 import { FloorViewer } from './FloorViewer.tsx';
 import type { FloorPlansPort } from './floorPlans.ts';
 import type { Camera, CamerasPort } from '../cameras/cameras.ts';
-import type { Zone, ZonesPort } from '../zones/zones.ts';
+import { useFloorPlan } from './useFloorPlan.ts';
 
 type ConsoleProps = {
   central: boolean;
@@ -25,18 +25,17 @@ type ConsoleProps = {
   review: ReviewPort;
   attention: AttentionPort;
   plans: FloorPlansPort;
-  zones: ZonesPort;
   cameras: CamerasPort;
   onExpired: () => void;
 };
 
-export function ConsolePage({ evidence, incidents, review, attention, central, plans, zones, cameras, onExpired }: ConsoleProps) {
+export function ConsolePage({ evidence, incidents, review, attention, central, plans, cameras, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
-  const load = useCallback(async () => central ? zones.list() : [], [central, zones]);
-  const { data = [], loading, loadError, reload } = useRecords(load, onExpired);
+  const load = useCallback(async () => central ? (await plans.floors(true)).filter(f => f.enabled && f.planId) : [], [central, plans]);
+  const { data, loading, loadError, reload } = useRecords(load, onExpired);
   const loadCameras = useCallback(async () => central ? cameras.list() : [], [central, cameras]);
   const cameraRecords = useRecords(loadCameras, onExpired);
-  const [context, setContext] = useState<{ zoneId: string | null; cameraId?: string; marker?: boolean }>();
+  const [context, setContext] = useState<{ cameraId: string; marker?: boolean }>();
   const [active, setActive] = useState<string>();
   const [filters, setFilters] = useState<Filters>({});
   const [hidePlan, setHidePlan] = useState(false);
@@ -57,25 +56,17 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const item = cases.find(e => keyOf(e) === active);
   if (active && !item) setActive(undefined);
   const selection = item ?? context;
-  const selected = selection ? data.find(zone => zone.id === selection.zoneId) : data[0];
-  const assigned = cameraRecords.data?.filter(camera => camera.zoneId === selected?.id);
-  const related = members ?? (selection?.cameraId ? entries.filter(e => e.cameraId === selection.cameraId)
-    : entries.filter(e => e.zoneId === selected?.id));
+  const { floor, plan, pending: planPending, failed, selectFloor } = useFloorPlan(plans, data, item?.cameraId, onExpired);
+  const positioned = new Set(plan?.cameras.map(position => position.targetId));
+  const assigned = cameraRecords.data?.filter(camera => positioned.has(camera.id));
+  const related = members ?? entries.filter(e => selection?.cameraId
+    ? e.cameraId === selection.cameraId : positioned.has(e.cameraId));
   const names = {
-    zones: Object.fromEntries(data.map(z => [z.id, z.name])),
+    floors: Object.fromEntries((data ?? []).map(f => [f.id, f.name])),
     cameras: Object.fromEntries((cameraRecords.data ?? []).map(c => [c.id, c.technicalReference])),
   };
-  for (const entry of entries) {
-    if (entry.zoneId) names.zones[entry.zoneId] ??= entry.zoneId;
-    names.cameras[entry.cameraId] ??= entry.cameraId;
-  }
-  const availableCameras = new Set([
-    ...(cameraRecords.data ?? []).filter(c => c.zoneId === filters.zoneId).map(c => c.id),
-    ...entries.filter(e => e.zoneId === filters.zoneId).map(e => e.cameraId),
-  ]);
-  const filterNames = filters.zoneId ? {
-    ...names, cameras: Object.fromEntries(Object.entries(names.cameras).filter(([id]) => availableCameras.has(id))),
-  } : names;
+  for (const entry of entries) names.cameras[entry.cameraId] ??= entry.cameraId;
+
   function select(next?: typeof context) {
     setReportId(undefined);
     manage(undefined);
@@ -83,7 +74,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     setContext(next);
   }
   function selectCamera(camera: Camera) {
-    select({ zoneId: camera.zoneId, cameraId: camera.id });
+    select({ cameraId: camera.id });
   }
   function change(next: Filters, showReports = false) {
     setReports(showReports);
@@ -107,7 +98,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
   const detail = item && <div tabIndex={-1} id="operational-detail">
     <Detail item={item} names={names} now={feed.list.updated ?? feed.summary.updated ?? 0} clear={() => select()} />
     {central && 'type' in item && item.type === 'INCIDENT' && (managing === item.id
-      ? <IncidentPanel key={intervention} api={incidents} id={item.id} zones={names.zones} expire={onExpired} refresh={() => {
+      ? <IncidentPanel key={intervention} api={incidents} id={item.id} floors={names.floors} expire={onExpired} refresh={() => {
           updateResolution(value => value + 1);
           updateHistory(value => value + 1);
           feed.reload();
@@ -164,28 +155,28 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
       {!central && detail}
       <div className="min-w-0 lg:order-last">
         <AttentionPanel feed={feed} central={central} filters={filters} change={change}
-          names={filterNames} items={items} selected={active} pick={pick} reports={reports} />
+          names={names} items={items} selected={active} pick={pick} reports={reports} />
       </div>
       {central && (
         <div className="grid gap-4 lg:grid-cols-[minmax(13rem,1fr)_minmax(0,3fr)_minmax(16rem,1.25fr)]">
-          <section aria-labelledby="zone-list" className="rounded-lg border border-line bg-surface">
-            <h2 id="zone-list" className="border-b border-line p-4 text-lg">Zonas del recinto</h2>
-            {loading ? <p role="status" className="p-4">Cargando zonas…</p> : loadError ? (
+          <section aria-labelledby="floor-list" className="rounded-lg border border-line bg-surface">
+            <h2 id="floor-list" className="border-b border-line p-4 text-lg">Plantas activas</h2>
+            {loading ? <p role="status" className="p-4">Cargando plantas…</p> : loadError ? (
               <div className="space-y-3 p-4">
-                <p role="alert">No se pudieron cargar las zonas.</p>
+                <p role="alert">No se pudieron cargar las plantas.</p>
                 <Button variant="secondary" onClick={reload}>Reintentar</Button>
               </div>
-            ) : data.length === 0 ? <p className="p-4 text-muted">No hay zonas registradas.</p> : (
+            ) : !data?.length ? <p className="p-4 text-muted">No hay plantas activas.</p> : (
               <ul className="max-h-60 overflow-y-auto p-2 lg:max-h-[60vh]">
-                {data.map(zone => (
-                  <li key={zone.id}>
+                {data.map(item => (
+                  <li key={item.id}>
                     <button
                       type="button"
-                      aria-pressed={selected?.id === zone.id}
-                      onClick={() => select({ zoneId: zone.id })}
+                      aria-pressed={floor?.id === item.id}
+                      onClick={() => { select(); selectFloor(item); setHidePlan(false); }}
                       className="min-h-11 w-full cursor-pointer rounded-md border border-transparent px-3 py-2 text-left hover:bg-ink aria-pressed:border-mint aria-pressed:bg-selected aria-pressed:font-semibold"
                     >
-                      {zone.name}
+                      {item.name}
                     </button>
                   </li>
                 ))}
@@ -196,19 +187,18 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
           <Button variant="secondary" className="lg:hidden" aria-expanded={!hidePlan}
             onClick={() => setHidePlan(!hidePlan)}>{hidePlan ? 'Mostrar plano' : 'Ocultar plano'}</Button>
           <div className={hidePlan ? 'hidden lg:grid' : 'grid min-w-0'}>
-          <FloorViewer caseKey={active} target={item?.cameraId} markers={markers}
-            filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired} zones={data} cameras={cameraRecords.data ?? []}
-            zoneId={selected?.id} cameraId={selection?.cameraId}
-            onZone={zoneId => select({ zoneId })} onCamera={camera => {
-              select({ zoneId: camera.zoneId, cameraId: camera.id, marker: true });
-              requestAnimationFrame(() => document.getElementById('camera-activity')?.focus());
-            }} />
+            <FloorViewer plan={plan} pending={planPending || loading} failed={failed}
+              retry={() => floor && selectFloor(floor)} markers={markers}
+              filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired} cameras={assigned ?? []}
+              cameraId={selection?.cameraId} onCamera={camera => {
+                select({ cameraId: camera.id, marker: true });
+                requestAnimationFrame(() => document.getElementById('camera-activity')?.focus());
+              }} />
           </div>
 
-          <section aria-label="Detalle de zona" aria-live="polite" className="space-y-4 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
+          <section aria-label="Detalle de planta" aria-live="polite" className="space-y-4 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
             {detail}
-            {selected ? <ZoneHeading zone={selected} /> :
-              <h2 className="text-lg">{selection?.cameraId ? 'Cámara sin zona disponible' : 'Detalle de zona'}</h2>}
+            <h2 className="text-lg">{floor?.name ?? 'Detalle de planta'}</h2>
             {cameraRecords.loading && <p role="status">Cargando cámaras…</p>}
             {cameraRecords.loadError && (
               <>
@@ -217,10 +207,10 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
               </>
             )}
             {selection?.cameraId && <p className="text-sm text-muted">Cámara seleccionada: {names.cameras[selection.cameraId] ?? selection.cameraId}</p>}
-            {selected && <h3 className="border-t border-line pt-4">Cámaras asignadas</h3>}
-            {selected && assigned?.length === 0 && <p className="text-muted">Sin cámaras asignadas.</p>}
+            {plan && <h3 className="border-t border-line pt-4">Cámaras asignadas</h3>}
+            {plan && assigned?.length === 0 && <p className="text-muted">Sin cámaras asignadas.</p>}
             <ul className="space-y-2">
-              {(selected ? assigned : cameraRecords.data?.filter(c => c.id === selection?.cameraId))?.map(camera => (
+              {assigned?.map(camera => (
                 <li key={camera.id}>
                   <button type="button" aria-pressed={selection?.cameraId === camera.id}
                     onClick={() => selectCamera(camera)}
@@ -230,9 +220,9 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
                 </li>
               ))}
             </ul>
-            {feed.list.data && (selected || selection?.cameraId) && (
+            {feed.list.data && (plan || selection?.cameraId) && (
               <section className="space-y-2 border-t border-line pt-3">
-                <h3 id="camera-activity" tabIndex={-1}>{selection?.cameraId ? 'Actividad de la cámara' : 'Actividad de la zona'} ({related.length})</h3>
+                <h3 id="camera-activity" tabIndex={-1}>{selection?.cameraId ? 'Actividad de la cámara' : 'Actividad de la planta'} ({related.length})</h3>
                 {context?.marker && feed.markers.error && <p className="text-danger">{feed.markers.error}</p>}
                 {context?.marker && !related.length && <p>Sin situaciones disponibles para esta cámara.</p>}
                 {feed.list.error && <p className="text-danger">{feed.list.error}</p>}
@@ -250,16 +240,5 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
         </div>
       )}
     </div>
-  );
-}
-
-function ZoneHeading({ zone }: { zone: Zone }) {
-  return (
-    <>
-      <h2>{zone.name}</h2>
-      {zone.status === 'ACTIVE'
-        ? <p className="w-fit rounded-md bg-mint px-3 py-1 text-sm font-semibold text-ink">Activa</p>
-        : <p className="w-fit rounded-md bg-line px-3 py-1 text-sm">Inactiva</p>}
-    </>
   );
 }

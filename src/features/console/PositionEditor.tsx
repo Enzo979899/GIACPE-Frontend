@@ -4,12 +4,10 @@ import { Field } from '../../shared/ui/Field.tsx';
 import { Panel } from '../../shared/ui/Panel.tsx';
 import { useRecords } from '../../shared/useRecords.ts';
 import type { CamerasPort } from '../cameras/cameras.ts';
-import type { ZonesPort } from '../zones/zones.ts';
-import { relativePoint, type FloorPlansPort, type Plan, type Target } from './floorPlans.ts';
+import { relativePoint, type FloorPlansPort, type Plan } from './floorPlans.ts';
 
-export type Catalogs = { cameras: CamerasPort; zones: ZonesPort };
-type Props = Catalogs & { api: FloorPlansPort; onExpired: () => void };
-type Selection = { kind: Target; id: string; label: string };
+type Props = { cameras: CamerasPort; api: FloorPlansPort; onExpired: () => void };
+type Selection = { id: string; label: string };
 
 export function PositionEditor({ plans, close, ...props }: Props & {
   plans: Plan['plan'][]; close: () => void;
@@ -17,7 +15,7 @@ export function PositionEditor({ plans, close, ...props }: Props & {
   const [id, setId] = useState('');
   const [busy, setBusy] = useState(false);
   return <Panel>
-    <h2>Posiciones de cámaras y zonas</h2>
+    <h2>Posiciones de cámaras</h2>
     <Button variant="secondary" disabled={busy} onClick={close}>Volver a planos</Button>
     <Field label="Plano para editar">
       <select value={id} disabled={busy} onChange={event => setId(event.target.value)}>
@@ -31,22 +29,19 @@ export function PositionEditor({ plans, close, ...props }: Props & {
   </Panel>;
 }
 
-function Placement({ id, api, cameras, zones, onExpired, setBusy }: Props & {
+function Placement({ id, api, cameras, onExpired, setBusy }: Props & {
   id: string; setBusy: (busy: boolean) => void;
 }) {
   const load = useCallback(async () => {
-    const [details, image, cameraList, zoneList] = await Promise.all([
-      api.details(id), api.image(id), cameras.list(), zones.list(),
+    const [details, image, cameraList] = await Promise.all([
+      api.details(id), api.image(id), cameras.list(),
     ]);
-    const targets: Selection[] = [
-      ...cameraList.map(c => ({ kind: 'cameras' as const, id: c.id, label: 'Cámara ' + c.technicalReference })),
-      ...zoneList.map(z => ({ kind: 'zones' as const, id: z.id, label: 'Zona ' + z.name })),
-    ];
+    const targets = cameraList.map(c => ({ id: c.id, label: 'Cámara ' + c.technicalReference }));
     return { details, image, targets };
-  }, [api, id, cameras, zones]);
+  }, [api, id, cameras]);
   const { data, loadError, busy, save, error, notice } = useRecords(load, onExpired);
   const [showResult, setShowResult] = useState(false);
-  const [index, setIndex] = useState('');
+  const [cameraId, setCameraId] = useState('');
   const [point, setPoint] = useState({ x: '', y: '' });
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -63,20 +58,30 @@ function Placement({ id, api, cameras, zones, onExpired, setBusy }: Props & {
   }
   if (!data) return <p role="status">Cargando plano y elementos…</p>;
   const { details, targets } = data;
-  const selected = index ? targets[Number(index)] : undefined;
+  const selected = targets.find(target => target.id === cameraId);
   const valid = [point.x, point.y].every(v => v !== '' && Number(v) >= 0 && Number(v) <= 100);
 
   async function submit(target: Selection) {
     setBusy(true);
-    const { kind, id: targetId } = target;
-    await save(() => api.savePosition(id, kind, { targetId, x: Number(point.x) / 100, y: Number(point.y) / 100 }),
+    const { id: targetId } = target;
+    await save(() => api.savePosition(id, { targetId, x: Number(point.x) / 100, y: Number(point.y) / 100 }),
       (previous, saved) => ({
         ...previous,
-        details: { ...previous.details, [kind]: [
-          ...previous.details[kind].filter(p => p.targetId !== targetId), saved,
+        details: { ...previous.details, cameras: [
+          ...previous.details.cameras.filter(p => p.targetId !== targetId), saved,
         ] },
       }), 'Posición guardada · ' + target.label,
-      'Conflicto de posición. Comprueba si el elemento ya figura en otro plano activo.');
+      'Conflicto de posición. Comprueba si la cámara ya figura en otro plano activo.');
+    setShowResult(true);
+    setBusy(false);
+  }
+
+  async function remove(target: Selection) {
+    setBusy(true);
+    const removed = await save(() => api.removePosition(id, target.id), previous => ({
+      ...previous, details: { ...previous.details, cameras: previous.details.cameras.filter(p => p.targetId !== target.id) },
+    }), 'Posición retirada.', 'Desactiva el plano antes de retirar una cámara.');
+    if (removed) setPoint({ x: '', y: '' });
     setShowResult(true);
     setBusy(false);
   }
@@ -85,11 +90,10 @@ function Placement({ id, api, cameras, zones, onExpired, setBusy }: Props & {
     <div className="relative min-w-0">
       <img ref={attach} alt={details.plan.name} className="block w-full rounded-md"
         onLoad={() => setReady(true)} onError={() => setFailed(true)} />
-      {(['cameras', 'zones'] as const).map(kind => details[kind].map(p =>
-        selected?.kind === kind && selected.id === p.targetId ? null :
-          <span key={kind + p.targetId} style={{ left: p.x * 100 + '%', top: p.y * 100 + '%' }}
-            className={'absolute size-3 -translate-1/2 border-2 border-white bg-ink ' + (kind === 'zones' ? 'rounded-full' : '')} />
-      ))}
+      {details.cameras.map(p => selected?.id === p.targetId ? null :
+        <span key={p.targetId} style={{ left: p.x * 100 + '%', top: p.y * 100 + '%' }}
+          className="absolute size-3 -translate-1/2 border-2 border-white bg-ink" />
+      )}
       {selected && <button type="button" aria-label="Situar en el plano" title="Pulsa Intro para centrar el punto"
         className="absolute inset-0 cursor-crosshair" onClick={event => {
           if (!event.detail) {
@@ -109,17 +113,16 @@ function Placement({ id, api, cameras, zones, onExpired, setBusy }: Props & {
       event.preventDefault();
       if (selected && valid && !busy) void submit(selected);
     }}>
-      <Field label="Cámara o zona">
-        <select value={index} onChange={event => {
+      <Field label="Cámara">
+        <select value={cameraId} onChange={event => {
           const value = event.target.value;
           setShowResult(false);
-          setIndex(value);
-          const target = value ? targets[Number(value)] : undefined;
-          const saved = target && details[target.kind].find(p => p.targetId === target.id);
+          setCameraId(value);
+          const saved = details.cameras.find(p => p.targetId === value);
           setPoint(saved ? { x: String(saved.x * 100), y: String(saved.y * 100) } : { x: '', y: '' });
         }}>
-          <option value="">{targets.length ? 'Selecciona un elemento' : 'Sin elementos disponibles'}</option>
-          {targets.map((target, i) => <option key={target.kind + target.id} value={i}>{target.label}</option>)}
+          <option value="">{targets.length ? 'Selecciona una cámara' : 'Sin cámaras disponibles'}</option>
+          {targets.map(target => <option key={target.id} value={target.id}>{target.label}</option>)}
         </select>
       </Field>
       <p className="text-sm text-muted">Toca el plano o introduce porcentajes desde la esquina superior izquierda. El punto menta indica la posición elegida.</p>
@@ -130,7 +133,12 @@ function Placement({ id, api, cameras, zones, onExpired, setBusy }: Props & {
             setPoint({ ...point, [axis]: event.target.value });
           }} />
       </Field>)}
-      <Button type="submit" disabled={!selected || !valid}>Guardar posición</Button>
+      <div className="facility-actions">
+        {selected && details.cameras.some(p => p.targetId === selected.id) && (details.plan.enabled
+          ? <p className="text-sm text-muted">Desactiva el plano para retirar la posición.</p>
+          : <Button variant="secondary" onClick={() => remove(selected)}>Retirar posición</Button>)}
+        <Button type="submit" disabled={!selected || !valid}>Guardar posición</Button>
+      </div>
       {showResult && notice && <p role="status">{notice}</p>}
       {showResult && error && <p role="alert">{error}</p>}
     </form>

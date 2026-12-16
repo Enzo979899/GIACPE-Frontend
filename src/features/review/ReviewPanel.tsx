@@ -11,7 +11,7 @@ type Props = {
   evidence: EvidencePort;
   api: ReviewPort;
   initial?: string;
-  names: { cameras: Record<string, string>; zones: Record<string, string> };
+  names: { cameras: Record<string, string> };
   expire: () => void;
   refresh: () => void;
   close: () => void;
@@ -113,7 +113,7 @@ function Review({ evidence, api, id, names, expire, refresh, archived }: Props &
         <Retry reload={detail.reload} /> : <>
         <h3>{a.detectionType} · {statuses[a.status]}</h3>
         <p className="text-sm text-muted">{a.id} · {date(a.detectedAt)}</p>
-        <p>{a.zoneId ? names.zones[a.zoneId] ?? a.zoneId : 'Sin zona'} · {names.cameras[a.cameraId] ?? a.cameraId}</p>
+        <p>{names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
         <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} />
         <h4 className="border-t border-line pt-3">Evolución</h4>

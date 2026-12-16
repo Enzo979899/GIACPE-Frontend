@@ -14,12 +14,12 @@ const messages = {
 type Props = {
   id: string;
   api: IncidentPort;
-  zones: Record<string, string>;
+  floors: Record<string, string>;
   expire: () => void;
   refresh: () => void;
 };
 
-export function IncidentPanel({ id, api, zones, expire, refresh }: Props) {
+export function IncidentPanel({ id, api, floors, expire, refresh }: Props) {
   const load = useCallback(() => api.detail(id), [api, id]);
   const detail = useRecords(load, expire);
   const officers = useRecords(api.officers, expire);
@@ -68,7 +68,7 @@ export function IncidentPanel({ id, api, zones, expire, refresh }: Props) {
                   <select value={selected} onChange={event => select(event.target.value)}>
                     <option value="">Selecciona un efectivo</option>
                     {roster.filter(o => o.id !== current).map(o => <option key={o.id} value={o.id}>
-                      {o.name} · {o.primaryZoneId ? zones[o.primaryZoneId] ?? o.primaryZoneId : 'Sin zona principal'}
+                      {o.name} · {o.floorId ? floors[o.floorId] ?? o.floorId : 'Sin planta'}
                     </option>)}
                   </select>
                 </label>
