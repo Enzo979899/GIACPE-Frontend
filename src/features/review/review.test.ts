@@ -6,7 +6,7 @@ import { write } from '../../shared/http/client.ts';
 vi.mock('../../shared/http/client.ts', () => ({ write: vi.fn() }));
 
 const alert: Alert = {
-  id: 'a', cameraId: 'c', zoneId: null, maxPriority: 'HIGH', detectedAt: '2026-01-01T10:00:00Z',
+  id: 'a', cameraId: 'c', maxPriority: 'HIGH', detectedAt: '2026-01-01T10:00:00Z',
   detectionType: 'Caída', status: 'PENDING', evidenceAvailable: false,
 };
 

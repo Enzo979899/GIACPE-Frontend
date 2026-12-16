@@ -1,36 +1,50 @@
 import { Button } from '../../shared/ui/Button.tsx';
 import { Field } from '../../shared/ui/Field.tsx';
 import { Panel } from '../../shared/ui/Panel.tsx';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
-import type { ZonesPort } from '../zones/zones.ts';
+import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import type { Camera, CameraInput, CamerasPort } from './cameras.ts';
 import { useRecords } from '../../shared/useRecords.ts';
 
-const emptyInput: CameraInput = { technicalReference: '', status: 'ACTIVE', zoneId: null };
+const emptyInput: CameraInput = { technicalReference: '', status: 'ACTIVE' };
 
-export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
-  api: CamerasPort; zonesApi: ZonesPort; canEdit: boolean; onExpired: () => void;
+export function CamerasPage({ api, canEdit, onExpired }: {
+  api: CamerasPort; canEdit: boolean; onExpired: () => void;
 }) {
-  const load = useCallback(async () => {
-    const [cameras, zones] = await Promise.all([api.list(), zonesApi.list()]);
-    return { cameras, zones };
-  }, [api, zonesApi]);
-  const records = useRecords(load, onExpired);
+  const records = useRecords(api.list, onExpired);
   const [editing, setEditing] = useState<string | null>(null);
   const [input, setInput] = useState<CameraInput>(emptyInput);
   const [videoCamera, setVideoCamera] = useState<Camera>();
   const [reference, setReference] = useState('');
-  const zones = records.data?.zones ?? [];
-  const active = input.status === 'ACTIVE';
-  const valid = Boolean(input.technicalReference.trim()) && input.technicalReference.length <= 255
-    && (!active || zones.some((zone) => zone.id === input.zoneId && zone.status === 'ACTIVE'));
+  const valid = Boolean(input.technicalReference.trim()) && input.technicalReference.length <= 255;
+  const tracking = 'La cámara tiene un seguimiento de detección activo. Espera a que termine.';
+
+  function replace(cameras: Camera[], saved: Camera) {
+    return cameras.map(camera => camera.id === saved.id ? saved : camera);
+  }
+
+  async function changeStatus(camera: Camera) {
+    const status = camera.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (await records.save(() => api.changeStatus(camera.id, status), replace,
+      status === 'ACTIVE' ? 'Cámara activada.' : 'Cámara desactivada.',
+      status === 'INACTIVE' ? tracking : 'No se pudo activar la cámara. Revisa su configuración.')) {
+      if (editing === camera.id) select(null);
+    }
+  }
+
+  async function archive(camera: Camera) {
+    if (await records.save(() => api.archive(camera.id), data => data, 'Cámara archivada.', tracking)) {
+      if (editing === camera.id || videoCamera?.id === camera.id) select(null);
+      records.reload();
+    }
+  }
 
   function select(camera: Camera | null) {
     setVideoCamera(undefined);
     setEditing(camera?.id ?? null);
     setInput(camera ? {
-      technicalReference: camera.technicalReference, status: camera.status, zoneId: camera.zoneId,
+      technicalReference: camera.technicalReference, status: camera.status,
     } : emptyInput);
   }
 
@@ -40,14 +54,9 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
     const payload = { ...input, technicalReference: input.technicalReference.trim() };
     if (await records.save(
       () => editing ? api.update(editing, payload) : api.create(payload),
-      (data, saved) => ({
-        ...data,
-        cameras: editing ? data.cameras.map((camera) => camera.id === saved.id ? saved : camera) : [...data.cameras, saved],
-      }),
+      (data, saved) => editing ? replace(data, saved) : [...data, saved],
       editing ? 'Cámara actualizada.' : 'Cámara creada.',
-      !active && records.data?.cameras.some(camera => camera.id === editing && camera.status === 'ACTIVE')
-        ? 'No se pudo desactivar. Comprueba si hay seguimiento de detección activo o una referencia técnica duplicada.'
-        : 'La referencia técnica ya existe o la zona seleccionada ha dejado de estar activa.',
+      'La referencia técnica ya existe.',
     )) select(null);
   }
 
@@ -55,12 +64,9 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
     if (!videoCamera || records.busy || value === '') return;
     if (await records.save(
       () => api.configureVideo(videoCamera.id, value),
-      (data, saved) => ({
-        ...data,
-        cameras: data.cameras.map(camera => camera.id === saved.id ? saved : camera),
-      }),
+      replace,
       value === null ? 'Vídeo retirado.' : 'Vídeo asociado.',
-      'Comprueba que la cámara activa sigue asociada a una zona activa.',
+      'No se pudo cambiar el vídeo. Comprueba el estado de la cámara.',
     )) setVideoCamera(undefined);
   }
 
@@ -73,12 +79,11 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
       {records.notice && <p role="status">{records.notice}</p>}
       {!records.loading && !records.loadError && records.data && (
         <>
-          {records.data.cameras.length === 0 && <p>No hay cámaras registradas.</p>}
+          {records.data.length === 0 && <p>No hay cámaras registradas.</p>}
           <ul className="facility-list">
-            {records.data.cameras.map((camera) => (
+            {records.data.map((camera) => (
               <li key={camera.id}>
                 <div><strong>{camera.technicalReference}</strong> · {camera.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}
-                {' · '}{camera.zoneId ? zones.find((zone) => zone.id === camera.zoneId)?.name ?? 'Zona desconocida' : 'Sin zona'}
                 <p className="text-sm text-muted wrap-anywhere">Vídeo: {camera.videoReference ?? 'Sin asociar'}</p>
                 </div>
                 {canEdit && <div className="facility-actions">
@@ -88,6 +93,11 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
                     setVideoCamera(camera);
                     setReference(camera.videoReference ?? '');
                   }} aria-label={'Configurar vídeo de ' + camera.technicalReference}>Configurar vídeo</Button>
+                  <Button variant="secondary" disabled={records.busy} onClick={() => changeStatus(camera)}
+                    aria-label={(camera.status === 'ACTIVE' ? 'Desactivar' : 'Activar') + ' cámara ' + camera.technicalReference}>
+                    {camera.status === 'ACTIVE' ? 'Desactivar' : 'Activar'}
+                  </Button>
+                  <ArchiveButton label={'cámara ' + camera.technicalReference} disabled={records.busy} onConfirm={() => archive(camera)} />
                 </div>}
               </li>
             ))}
@@ -115,27 +125,13 @@ export function CamerasPage({ api, zonesApi, canEdit, onExpired }: {
               <Field label="Referencia técnica">
                 <input value={input.technicalReference} onChange={(event) => setInput({ ...input, technicalReference: event.target.value })} required maxLength={255} disabled={records.busy} />
               </Field>
-              <Field label="Estado">
-                <select value={input.status} disabled={records.busy} onChange={(event) => {
-                  const status = event.target.value === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE';
-                  const zoneId = status === 'ACTIVE' && !zones.some((zone) => zone.id === input.zoneId && zone.status === 'ACTIVE')
-                    ? null : input.zoneId;
-                  setInput({ ...input, status, zoneId });
-                }}>
+              {!editing && <Field label="Estado">
+                <select value={input.status} disabled={records.busy} onChange={event =>
+                  setInput({ ...input, status: event.target.value === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE' })}>
                   <option value="ACTIVE">Activa</option>
                   <option value="INACTIVE">Inactiva</option>
                 </select>
-              </Field>
-              <Field label="Zona">
-                <select value={input.zoneId ?? ''} required={active} disabled={records.busy} onChange={(event) => setInput({ ...input, zoneId: event.target.value || null })}>
-                  <option value="">{active ? 'Selecciona una zona activa' : 'Sin zona'}</option>
-                  {zones.filter((zone) => !active || zone.status === 'ACTIVE' || zone.id === input.zoneId).map((zone) => (
-                    <option key={zone.id} value={zone.id} disabled={active && zone.status !== 'ACTIVE'}>
-                      {zone.name}{zone.status === 'INACTIVE' ? ' (inactiva)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              </Field>}
               <div className="facility-actions">
                 <Button type="submit" disabled={records.busy || !valid}>{editing ? 'Guardar cambios' : 'Crear cámara'}</Button>
                 {editing && <Button variant="secondary" disabled={records.busy} onClick={() => select(null)}>Cancelar</Button>}

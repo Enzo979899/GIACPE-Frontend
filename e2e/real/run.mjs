@@ -82,7 +82,7 @@ try {
     '-v', '/var/lib/postgresql/data', '-p', '127.0.0.1::5432', 'postgres:17-alpine');
   await waitForDatabase();
   process.env.GIACPE_BACKEND_URL = await start();
-  server = await createServer({ server: { port: 5193, strictPort: true } });
+  server = await createServer({ cacheDir: join(directory, 'vite-cache'), server: { port: 5193, strictPort: true } });
   await server.listen();
   browser = await chromium.launch();
   const clip = execFileSync('git', ['-C', '../GIACPE', 'show', 'dev:src/test/resources/evidence/selected-clip.mp4']);
@@ -94,7 +94,7 @@ try {
       await waitForDatabase();
     }
     process.env.GIACPE_BACKEND_URL = await start(cameraId);
-    server = await createServer({ server: { port: 5193, strictPort: true } });
+    server = await createServer({ cacheDir: join(directory, 'vite-cache'), server: { port: 5193, strictPort: true } });
     await server.listen();
   });
 } finally {

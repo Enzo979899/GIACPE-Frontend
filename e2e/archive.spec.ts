@@ -82,6 +82,7 @@ for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {
     await expect(page.getByLabel('Tipo de caso')).toHaveCount(role === 'ROLE_MANAGER' ? 1 : 0);
     await page.getByText(/Ver historial/).click();
     await expect(page.getByText(/Archivado el/)).toBeVisible();
+    await expect(page.getByText('Caso archivado')).toBeVisible();
     await expect(page.getByLabel(/UUID/)).toHaveCount(0);
     await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
   });

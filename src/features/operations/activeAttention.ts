@@ -3,7 +3,7 @@ export const states = { PENDING: 'Pendiente', OPEN: 'Abierta', IN_PROGRESS: 'En 
 export const priorities = { HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja' };
 export const tones = { HIGH: 'text-[#ff777d]', MEDIUM: 'text-[#f4bf68]', LOW: 'text-sky-300' };
 
-export type Location = { cameraId: string; zoneId: string | null; detectedAt: string };
+export type Location = { cameraId: string; detectedAt: string };
 export type Entry = Location & {
   id: string;
   type: keyof typeof types;
@@ -31,7 +31,7 @@ export interface AttentionPort {
   markers(signal: AbortSignal): Promise<MarkerGroup[]>;
 }
 
-export type Filters = Partial<Record<'type' | 'status' | 'priority' | 'zoneId' | 'cameraId' | 'from' | 'to', string>>;
+export type Filters = Partial<Record<'type' | 'status' | 'priority' | 'cameraId' | 'from' | 'to', string>>;
 
 export function validRange({ from, to }: Filters) {
   return !from || !to || Date.parse(from) < Date.parse(to);
@@ -42,7 +42,6 @@ export function matches(item: Entry, f: Filters) {
   return (!f.type || item.type === f.type)
     && (!f.status || item.status === f.status)
     && (!f.priority || item.maxPriority === f.priority)
-    && (!f.zoneId || item.zoneId === f.zoneId)
     && (!f.cameraId || item.cameraId === f.cameraId)
     && (!f.from || time >= Date.parse(f.from))
     && (!f.to || time < Date.parse(f.to));

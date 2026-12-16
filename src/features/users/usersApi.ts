@@ -2,6 +2,7 @@ import { readJson, write } from '../../shared/http/client.ts';
 import type { Invitation, User, UsersPort } from './users.ts';
 
 export const usersApi: UsersPort = {
+  archive: id => write('DELETE', '/api/users/' + encodeURIComponent(id)),
   list() {
     return readJson<User[]>('/api/users');
   },

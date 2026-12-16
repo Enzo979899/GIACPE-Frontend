@@ -3,7 +3,7 @@ import { test, expect } from './mockApi.ts';
 for (const role of ['ROLE_GLOBAL_ADMIN', 'ROLE_MANAGER', 'ROLE_FIELD_OFFICER']) {
   test(role + ' fits the mobile viewport and opens authorized navigation', async ({ page }) => {
     await page.route('**/api/auth/me', route => route.fulfill({ json: { email: 'mobile@example.test', roles: [role] } }));
-    for (const path of ['notifications', 'dashboard/active-attention', 'map/markers', 'zones', 'cameras', 'floors']) {
+    for (const path of ['notifications', 'dashboard/active-attention', 'map/markers', 'cameras', 'floors?activeOnly=true']) {
       await page.route('**/api/' + path, route => route.fulfill({ json: [] }));
     }
     await page.route('**/api/dashboard/summary', route => route.fulfill({
@@ -22,6 +22,7 @@ for (const role of ['ROLE_GLOBAL_ADMIN', 'ROLE_MANAGER', 'ROLE_FIELD_OFFICER']) 
     await expect(page.getByRole('link', { name: 'Usuarios' })).toHaveCount(role === 'ROLE_GLOBAL_ADMIN' ? 1 : 0);
     await page.getByRole('link', { name: 'GIACPE' }).click();
     await expect(page).toHaveURL('/');
+    await expect(page.getByText('Sin actividad pendiente.')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       await page.evaluate(() => window.innerWidth),
     );

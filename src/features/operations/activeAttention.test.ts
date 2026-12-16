@@ -7,7 +7,7 @@ vi.mock('../../shared/http/client.ts', () => ({ readJson: vi.fn() }));
 
 const item: Entry = {
   id: '1', type: 'ALERT', status: 'PENDING', maxPriority: 'HIGH',
-  zoneId: 'z', cameraId: 'c', detectedAt: '2026-01-10T12:00:00Z', responsibleOfficerId: null,
+  cameraId: 'c', detectedAt: '2026-01-10T12:00:00Z', responsibleOfficerId: null,
 };
 
 test('uses the three read endpoints with cancellation', async () => {
@@ -19,10 +19,9 @@ test('uses the three read endpoints with cancellation', async () => {
 });
 
 test('combines all criteria without mutating the entry', () => {
-  const filters = { type: 'ALERT', status: 'PENDING', priority: 'HIGH', zoneId: 'z', cameraId: 'c' };
+  const filters = { type: 'ALERT', status: 'PENDING', priority: 'HIGH', cameraId: 'c' };
   expect(matches(item, filters)).toBe(true);
   for (const key of Object.keys(filters)) expect(matches(item, { ...filters, [key]: 'other' })).toBe(false);
-  expect(matches({ ...item, zoneId: null }, {})).toBe(true);
 });
 
 test('includes the start and excludes the end like the operational query', () => {
@@ -34,7 +33,7 @@ test('includes the start and excludes the end like the operational query', () =>
 
 test('distinguishes cases and reports sharing an identifier', () => {
   expect(new Set([item, { ...item, type: 'INCIDENT' as const }, { ...item, id: '2' }].map(keyOf)).size).toBe(3);
-  expect(keyOf({ incidentId: '1', alertId: '2', detectedAt: '', cameraId: 'c', zoneId: null })).toBe('report1');
+  expect(keyOf({ incidentId: '1', alertId: '2', detectedAt: '', cameraId: 'c' })).toBe('report1');
 });
 
 test('handles clock skew and missing timestamps', () => {

@@ -9,7 +9,7 @@ export type Alert = Location & {
   evidenceAvailable: boolean;
 };
 export type Detail = { alert: Alert; history: { occurredAt: string; description: string }[] };
-export type Incident = Pick<Entry, 'id' | 'cameraId' | 'zoneId' | 'maxPriority' | 'status'> & { alertId: string };
+export type Incident = Pick<Entry, 'id' | 'cameraId' | 'maxPriority' | 'status'> & { alertId: string };
 export type Decision = 'confirmation' | 'discard';
 
 export interface ReviewPort {

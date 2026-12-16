@@ -4,10 +4,9 @@ import type { Item, Filters, Location } from './activeAttention.ts';
 import type { useAttention } from './useAttention.ts';
 
 type Feed = ReturnType<typeof useAttention>;
-export type PlaceNames = { zones: Record<string, string>; cameras: Record<string, string> };
+export type PlaceNames = { cameras: Record<string, string> };
 function place(item: Location, names: PlaceNames) {
-  const zone = item.zoneId ? names.zones[item.zoneId] ?? item.zoneId : 'Sin zona';
-  return zone + ' · ' + (names.cameras[item.cameraId] ?? item.cameraId ?? 'Sin cámara');
+  return names.cameras[item.cameraId] ?? item.cameraId ?? 'Sin cámara';
 }
 
 function title(item: Item) {
@@ -74,7 +73,6 @@ function FilterBar({ value, change, names, central }: {
       <select value={value[key] ?? ''} onChange={event => {
         const next = { ...value, [key]: event.target.value };
         if (key === 'type') next.status = '';
-        if (key === 'zoneId') next.cameraId = '';
         change(next);
       }}>
         <option value="">Todos</option>
@@ -91,7 +89,6 @@ function FilterBar({ value, change, names, central }: {
     {central && field('type', 'Tipo', types)}
     {field('priority', 'Prioridad', priorities)}
     {field('status', 'Estado', statuses)}
-    {field('zoneId', 'Zona', names.zones)}
     {field('cameraId', 'Cámara', names.cameras)}
     {(['from', 'to'] as const).map(key => <label key={key} className="min-w-0">
       {key === 'from' ? 'Desde' : 'Hasta (sin incluir)'}

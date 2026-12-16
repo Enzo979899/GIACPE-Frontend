@@ -13,19 +13,18 @@ import { ConsolePage } from './features/console/ConsolePage.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import logo from './assets/giacpe.png';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
-import { ZonesPage } from './features/zones/ZonesPage.tsx';
+import { FloorsPage } from './features/console/FloorsPage.tsx';
 import { CamerasPage } from './features/cameras/CamerasPage.tsx';
-import type { ZonesPort } from './features/zones/zones.ts';
 import type { CamerasPort } from './features/cameras/cameras.ts';
 import { Users } from './features/users/Users.tsx';
-import { PrimaryZonePage } from './features/users/PrimaryZonePage.tsx';
-import type { PrimaryZonesPort, UsersPort } from './features/users/users.ts';
+import { FloorAssignmentsPage } from './features/users/FloorAssignmentsPage.tsx';
+import type { FloorAssignmentsPort, UsersPort } from './features/users/users.ts';
 import { Login } from './features/auth/Login.tsx';
 
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
 
-export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, zones, cameras, users, primaryZones }: {
+export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, cameras, users, floorAssignments }: {
   archive: ArchivePort;
   evidence: EvidencePort;
   incidents: IncidentPort;
@@ -33,7 +32,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   notifications: NotificationPort;
   attention: AttentionPort;
   plans: FloorPlansPort;
-  session: SessionPort; zones: ZonesPort; cameras: CamerasPort; users: UsersPort; primaryZones: PrimaryZonesPort;
+  session: SessionPort; cameras: CamerasPort; users: UsersPort; floorAssignments: FloorAssignmentsPort;
 }) {
   const [user, setUser] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
@@ -115,10 +114,10 @@ export function App({ notifications, archive, evidence, incidents, review, atten
       {canViewCases && <nav aria-label="Principal" className="main-nav">
         <NavLink to="/" end>{canViewFacility ? 'Consola' : 'Mis incidencias'}</NavLink>
         {canViewFacility && <>
-          <NavLink to="/zonas">Zonas</NavLink>
+          <NavLink to="/plantas">Plantas</NavLink>
           <NavLink to="/camaras">Cámaras</NavLink>
-          {canEditFacility && <NavLink to="/planos">Planos</NavLink>}
-          <NavLink to="/zonas-principales">Zona principal de efectivos</NavLink>
+          <NavLink to="/planos">Planos</NavLink>
+          <NavLink to="/asignaciones">Asignación de efectivos a plantas</NavLink>
         </>}
         <NavLink to="/archivo">Archivo de casos</NavLink>
         {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
@@ -142,19 +141,19 @@ export function App({ notifications, archive, evidence, incidents, review, atten
             <Route path="/" element={
               !user ? <Login busy={busy} onSignIn={signIn} /> :
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
-                  <ConsolePage evidence={evidence} key={user.email + canViewFacility} central={canViewFacility} incidents={incidents} review={review} attention={attention} plans={plans} zones={zones} cameras={cameras} onExpired={expireSession} />
+                  <ConsolePage evidence={evidence} key={user.email + canViewFacility} central={canViewFacility} incidents={incidents} review={review} attention={attention} plans={plans} cameras={cameras} onExpired={expireSession} />
             } />
             {canViewCases && <Route path="/archivo" element={<ArchivePage api={archive} admin={canEditFacility}
               central={canViewFacility} expire={expireSession} />} />}
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>
-              <Route path="/zonas-principales" element={<PrimaryZonePage api={primaryZones} zones={zones} onExpired={expireSession} />} />
-              <Route path="/zonas" element={<ZonesPage api={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
-              <Route path="/camaras" element={<CamerasPage api={cameras} zonesApi={zones} canEdit={canEditFacility} onExpired={expireSession} />} />
-              {canEditFacility && <Route path="/planos" element={<PlansPage cameras={cameras} zones={zones} api={plans} onExpired={expireSession} />} />}
+              <Route path="/asignaciones" element={<FloorAssignmentsPage plans={plans} api={floorAssignments} onExpired={expireSession} />} />
+              <Route path="/plantas" element={<FloorsPage api={plans} canEdit={canEditFacility} onExpired={expireSession} />} />
+              <Route path="/camaras" element={<CamerasPage api={cameras} canEdit={canEditFacility} onExpired={expireSession} />} />
+              <Route path="/planos" element={<PlansPage canEdit={canEditFacility} cameras={cameras} api={plans} onExpired={expireSession} />} />
             </>}
             <Route path="*" element={<Navigate to="/" replace state={{
-              denied: Boolean(user) && ['/archivo', '/usuarios', '/zonas', '/camaras', '/zonas-principales', '/planos'].includes(pathname),
+              denied: Boolean(user) && ['/archivo', '/usuarios', '/plantas', '/camaras', '/asignaciones', '/planos'].includes(pathname),
             }} />} />
           </Routes>
         </>

@@ -11,8 +11,8 @@ export default defineConfig({
   use: { baseURL },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'npm run dev -- --port 5174',
+    command: 'npm run dev -- --port 5174 --bypass-lock',
     url: baseURL,
-    env: { GIACPE_BACKEND_URL: 'http://127.0.0.1:1' },
+    env: { GIACPE_VITE_CACHE: 'node_modules/.vite-playwright', GIACPE_BACKEND_URL: 'http://127.0.0.1:1' },
   },
 });

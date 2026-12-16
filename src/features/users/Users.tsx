@@ -1,10 +1,11 @@
+import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { Button } from '../../shared/ui/Button.tsx';
 import { Field } from '../../shared/ui/Field.tsx';
 import { Panel } from '../../shared/ui/Panel.tsx';
 import { useEffect, useRef, useState } from 'react';
 
 import type { FormEvent } from 'react';
-import { HttpError } from '../../shared/errors.ts';
+import { HttpError, conflictMessage } from '../../shared/errors.ts';
 import { roles } from './users.ts';
 import type { Access, Invitation as InvitationData, User, UsersPort } from './users.ts';
 
@@ -13,6 +14,7 @@ type UserRowProps = {
   ownAccount: boolean;
   busy: boolean;
   onChangeAccess: (id: string, access: Access) => void;
+  onArchive: () => void;
   onSelectPending: (id: string) => void;
 };
 
@@ -29,7 +31,7 @@ function RoleSelect({ defaultValue = '', placeholder = false }) {
   );
 }
 
-function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: UserRowProps) {
+function UserRow({ user, ownAccount, busy, onArchive, onChangeAccess, onSelectPending }: UserRowProps) {
   const [deactivation, setDeactivation] = useState<Access>();
   const pending = user.activationStatus === 'PENDING';
   const state = pending ? 'Pendiente de activación' : (user.enabled ? 'Habilitada' : 'Deshabilitada');
@@ -75,6 +77,9 @@ function UserRow({ user, ownAccount, busy, onChangeAccess, onSelectPending }: Us
           <Button type="submit" disabled={busy}>Guardar cambios</Button>
         </form>
       ))}
+      {!ownAccount && <div className="facility-actions">
+        <ArchiveButton label={'usuario ' + user.email} disabled={busy} onConfirm={onArchive} />
+      </div>}
     </li>
   );
 }
@@ -156,7 +161,9 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
     } catch (error) {
       if (error instanceof HttpError && error.status === 401) onSessionExpired();
       else {
-        const message = error instanceof HttpError ? messages[error.status] : undefined;
+        const message = error instanceof HttpError && error.status === 409
+          ? conflictMessage(error, messages[409] ?? 'La cuenta ha cambiado. Actualiza la lista.')
+          : error instanceof HttpError ? messages[error.status] : undefined;
         setFeedback(message ?? (error instanceof HttpError && error.status === 403
           ? 'No tienes permiso para realizar esta operación.' : 'No se pudo completar la operación.'));
       }
@@ -235,7 +242,12 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
           <ul className="user-list">
             {visible.map((user) => (
               <UserRow key={user.id + user.role + user.enabled} user={user} ownAccount={user.email.toLowerCase() === email.toLowerCase()}
-                busy={busy} onChangeAccess={changeAccess} onSelectPending={(id) => {
+                busy={busy} onArchive={() => run(async () => {
+                  await api.archive(user.id);
+                  setFeedback('Usuario archivado.');
+                  await reload();
+                }, { 409: 'Comprueba el estado de la cuenta. Debe quedar al menos un administrador global activo.' })}
+                onChangeAccess={changeAccess} onSelectPending={(id) => {
                   setRenewId(id);
                   setEnrolling(true);
                   requestAnimationFrame(() => renewInput.current?.focus());

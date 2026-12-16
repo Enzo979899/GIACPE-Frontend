@@ -5,6 +5,8 @@ const path = '/api/cameras';
 
 export const camerasApi: CamerasPort = {
   list: () => readJson<Camera[]>(path),
+  archive: id => write('DELETE', path + '/' + encodeURIComponent(id)),
+  changeStatus: (id, status) => write<Camera>('PUT', path + '/' + encodeURIComponent(id) + '/status', { status }),
   create: (input) => write<Camera>('POST', path, input),
   configureVideo: (id, videoReference) =>
     write<Camera>('PUT', path + '/' + encodeURIComponent(id) + '/video-source', { videoReference }),
