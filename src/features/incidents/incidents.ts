@@ -26,7 +26,7 @@ export interface IncidentPort {
   report(id: string): Promise<HumanReport>;
   completeReport(id: string, content: string): Promise<HumanReport>;
   resolve(id: string, command: Resolution): Promise<void>;
-  history(id: string): Promise<{ zoneId?: string | null; entries: HistoryEntry[] }>;
+  history(id: string): Promise<{ entries: HistoryEntry[] }>;
   detail(id: string): Promise<Incident>;
   officers(): Promise<FieldOfficerOption[]>;
   change(id: string, change: Change): Promise<Incident>;

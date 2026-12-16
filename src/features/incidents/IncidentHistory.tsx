@@ -24,13 +24,12 @@ function Timeline({ id, api, expire }: Props) {
   </>;
   return <>
     <Button variant="secondary" onClick={reload}>Actualizar seguimiento</Button>
-    <HistoryEntries zoneId={data.zoneId} entries={data.entries} />
+    <HistoryEntries entries={data.entries} />
   </>;
 }
 
-export function HistoryEntries({ entries, zoneId }: { zoneId?: string | null; entries: HistoryEntry[] }) {
+export function HistoryEntries({ entries }: { entries: HistoryEntry[] }) {
   return <>
-    {zoneId && <p>Zona histórica: {zoneId}</p>}
     {!entries.length && <p>Sin eventos registrados.</p>}
     <ol className="space-y-3">
       {entries.map((entry, index) => <li key={index} className="border-l-2 border-mint pl-3">
