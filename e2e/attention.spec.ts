@@ -53,7 +53,7 @@ test('officer uses only the scoped list on a narrow screen', async ({ page }) =>
   await page.route(list, route => route.fulfill({ json: [incident] }));
   const restricted: string[] = [];
   page.on('request', r => {
-    if (/api\/(dashboard\/summary|map|zones|cameras|floors)/.test(r.url())) restricted.push(r.url());
+    if (/api\/(dashboard\/summary|map|cameras|floors)/.test(r.url())) restricted.push(r.url());
   });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');

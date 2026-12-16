@@ -68,7 +68,10 @@ test('admin creates, edits, deactivates, reactivates and archives a camera', asy
   });
   await page.goto('/camaras');
   await page.getByLabel('Referencia técnica').fill('CAM-01');
+<<<<<<< HEAD
   await expect(page.getByLabel('Zona')).toHaveCount(0);
+=======
+>>>>>>> 08e0281fdc3ef3766e5f3915684e5afd5153436a
   await page.getByText('Crear cámara').click();
   await page.getByRole('button', { name: 'Editar cámara CAM-01' }).click();
   await page.getByLabel('Referencia técnica').fill('CAM-02');
