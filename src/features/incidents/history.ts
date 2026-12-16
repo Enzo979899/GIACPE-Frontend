@@ -23,7 +23,7 @@ export function actionName(type: string) {
 }
 
 const fields = {
-  detectionType: 'Tipo', reportedPriority: 'Prioridad comunicada', officialPriority: 'Prioridad oficial',
+  zoneId: 'Zona histórica', detectionType: 'Tipo', reportedPriority: 'Prioridad comunicada', officialPriority: 'Prioridad oficial',
   endReason: 'Motivo de fin', description: 'Descripción', reason: 'Motivo', cause: 'Causa',
   previousOfficerId: 'Responsable anterior', officerId: 'Efectivo', newOfficerId: 'Nuevo responsable',
 };

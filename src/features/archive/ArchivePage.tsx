@@ -141,7 +141,7 @@ function CasePanel({ api, kind, admin, id, row, expire, archive, close }: Props 
           <p>El caso dejará de aparecer en las listas ordinarias. Se conservarán el historial y sus referencias.</p>
           <Button className="justify-self-end" disabled={busy} onClick={confirmArchive}>Confirmar archivo</Button>
         </> : <p>Este caso no se puede archivar.</p>}
-      <HistoryEntries entries={data.history.entries} />
+      <HistoryEntries zoneId={data.history.zoneId} entries={data.history.entries} />
     </>}
   </article>;
 }

@@ -2,6 +2,7 @@ import type { HistoryEntry } from '../incidents/incidents.ts';
 
 export type Kind = 'incidents' | 'alerts';
 export type CaseHistory = {
+  zoneId?: string | null;
   alertId: string;
   incidentId: string | null;
   archivedAt: string | null;

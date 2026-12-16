@@ -13,7 +13,7 @@ async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN', archived = false, a
   if (role === 'ROLE_GLOBAL_ADMIN') await page.route('**/api/cases/archive-candidates*',
     route => route.fulfill({ json: archived ? [] : [{ ...row, archivedAt: null }] }));
   await page.route('**/api/*/' + id + '/history', route => route.fulfill({ json: {
-    alertId: id, incidentId: null, archivedAt: archived ? archivedAt : null, entries: archived
+    alertId: id, incidentId: null, zoneId: 'hist-123', archivedAt: archived ? archivedAt : null, entries: archived
       ? [{ source: 'AUDIT', type: 'CASE_ARCHIVED', occurredAt: archivedAt, actorId: 'admin', details: {} }] : [],
   } }));
   await page.route('**/api/*/' + id + '/archive', route => {
@@ -82,6 +82,7 @@ for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {
     await expect(page.getByLabel('Tipo de caso')).toHaveCount(role === 'ROLE_MANAGER' ? 1 : 0);
     await page.getByText(/Ver historial/).click();
     await expect(page.getByText(/Archivado el/)).toBeVisible();
+    await expect(page.getByText('Zona histórica: hist-123')).toBeVisible();
     await expect(page.getByLabel(/UUID/)).toHaveCount(0);
     await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
   });
