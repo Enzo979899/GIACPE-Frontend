@@ -53,13 +53,8 @@ y el rol antes de confirmar la desactivación. Cancelar restaura los valores
 de la cuenta. Al refrescar Atención activa, las intervenciones que hayan
 perdido su responsable aparecerán como **Sin asignar**.
 
-En **Zonas**, administración puede crear, editar y desactivar zonas.
-Reasigna o desactiva primero sus cámaras activas. En **Zona principal de
-efectivos**, administración y gestores pueden consultar, asignar, cambiar
-o retirar la zona de cada efectivo.
-
-En **Cámaras**, el administrador global puede editar la referencia técnica,
-el estado y la zona. La activación exige una zona activa y el seguimiento
+En **Cámaras**, el administrador global puede editar la referencia técnica y
+el estado. El seguimiento
 de detección puede impedir la desactivación. Los gestores tienen acceso de lectura.
 
 Pulsa **Configurar vídeo** en una cámara registrada para asociar o sustituir
@@ -130,7 +125,7 @@ la carga. La consulta no modifica la alerta ni la incidencia.
 En Atención activa, abre una incidencia y pulsa Gestionar incidencia.
 Los gestores y administradores globales pueden activar una intervención
 abierta y asignar un efectivo tanto antes como después de activarla.
-El selector muestra la zona principal y excluye al responsable actual.
+El selector excluye al responsable actual.
 
 Reasignar o retirar al responsable requiere confirmación porque cancela
 cualquier solicitud de resolución pendiente. La consola actualiza la atención
@@ -191,12 +186,12 @@ imagen PNG o JPEG de hasta 10 MB y 25 megapíxeles. La carga deja el plano
 sin asignar. Selecciona la planta de destino y el plano para ver la imagen
 y las posiciones registradas antes de publicar.
 
-Para sustituir un plano, revisa las cámaras y zonas y marca la confirmación.
+Para sustituir un plano, revisa las cámaras y marca la confirmación.
 Las posiciones anteriores no se copian. Cambiar la selección exige repetir
-la revisión. El servidor puede impedir el cambio si hay cámaras o zonas
+la revisión. El servidor puede impedir el cambio si hay cámaras
 activas en el plano actual o posiciones en conflicto con otra planta.
 
-En **Editar posiciones**, elige un plano y una cámara o zona. Toca la imagen
+En **Editar posiciones**, elige un plano y una cámara. Toca la imagen
 o introduce los porcentajes de X (hacia la derecha) e Y (hacia abajo) desde
 la esquina superior izquierda. Con el foco en el plano, Intro centra el punto.
 Comprueba el punto menta y pulsa **Guardar posición**. Cada cambio se guarda

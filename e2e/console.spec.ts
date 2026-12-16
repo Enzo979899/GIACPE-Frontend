@@ -41,7 +41,6 @@ test('navigation marks only the current screen', async ({ page }) => {
   await page.route('**/api/cameras**', route => route.fulfill({ json: [] }));
   await page.route('**/api/floors', r => r.fulfill({ json: [] }));
   await page.goto('/plantas');
-  await expect(page.getByRole('link', { name: 'Zonas' })).toHaveCount(0);
   const current = page.getByRole('navigation', { name: 'Principal' }).locator('[aria-current="page"]');
   await expect(current).toHaveText('Plantas');
   await page.getByRole('link', { name: 'Cámaras' }).click();
