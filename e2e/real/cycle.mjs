@@ -46,26 +46,89 @@ export async function runCycle(browser, password, token, clip, restart) {
   const get = path => api(admin, 'GET', path);
   const post = (path, data) => api(admin, 'POST', path, data);
   const put = (path, data) => api(admin, 'PUT', path, data);
-  const { id: zoneId } = await post('/zones', { name: 'Patio' });
-  const { id: cameraId } = await post('/cameras', { technicalReference: 'CAM-A', status: 'ACTIVE', zoneId });
+  const { id: cameraId } = await post('/cameras', { technicalReference: 'CAM-A', status: 'ACTIVE' });
   assert.equal((await put('/cameras/' + cameraId + '/video-source', { videoReference: 'patio.mp4' })).videoReference, 'patio.mp4');
   const floor = await post('/floors', { name: 'Baja' });
   const plan = await post('/floor-plans', { name: 'Plano', image: { name: 'test.png', mimeType: 'image/png', buffer: png } });
   await put('/floors/' + floor.id + '/plan', { planId: plan.id, positionsReviewed: true });
   await put('/floor-plans/' + plan.id + '/cameras/' + cameraId, { x: 0.5, y: 0.5 });
-  await put('/floor-plans/' + plan.id + '/zones/' + zoneId, { x: 0.2, y: 0.2 });
   console.log('Recinto');
   await reboot();
   async function enroll(name, role) {
     const invitation = await post('/users/preauthorizations', { name, email: name + '@example.test', role });
     const page = await login(name, invitation);
-    if (role === 'FIELD_OFFICER') await put('/users/' + invitation.userId + '/primary-zone', { zoneId });
+    if (role === 'FIELD_OFFICER') await put('/users/' + invitation.userId + '/floor', { floorId: floor.id });
     return { page, id: invitation.userId };
   }
   const { page: manager } = await enroll('gestor', 'MANAGER');
   const first = await enroll('ana', 'FIELD_OFFICER');
   const second = await enroll('luis', 'FIELD_OFFICER');
   console.log('Cuentas activadas');
+  const navigate = (page, name) => page.getByRole('link', { name, exact: true }).click();
+  async function archiveRow(label, expected) {
+    await click(admin, 'Archivar ' + label);
+    await click(admin.getByRole('dialog'), 'Confirmar archivo');
+    await expect(admin.getByText(expected)).toBeVisible();
+  }
+  await navigate(admin, 'Plantas');
+  await admin.getByLabel('Nombre de la planta').fill('Anexo');
+  await click(admin, 'Guardar planta');
+  await expect(admin.getByText('Anexo', { exact: true })).toBeVisible();
+  const annex = (await get('/floors')).find(f => f.name === 'Anexo');
+  await navigate(admin, 'Planos');
+  await admin.getByLabel('Nombre del plano').fill('Mapa anexo');
+  await expect(admin.getByRole('button', { name: 'Cargar plano' })).toBeDisabled();
+  await admin.getByLabel(/Imagen PNG/).setInputFiles({ name: 'local.png', mimeType: 'image/png', buffer: png });
+  await click(admin, 'Cargar plano');
+  await expect(admin.getByText('Plano cargado sin publicar.')).toBeVisible();
+  await admin.getByLabel('Planta de destino').selectOption(annex.id);
+  await click(admin, 'Publicar plano');
+  const annexPlan = admin.getByRole('listitem').filter({ hasText: 'Mapa anexo' });
+  await expect(annexPlan).toContainText('Publicado');
+  await manager.goto('/');
+  await click(manager, 'Anexo');
+  await expect(manager.getByAltText('Mapa anexo')).toBeVisible();
+  await navigate(manager, 'Asignación de efectivos a plantas');
+  await manager.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(first.id);
+  await expect(manager.getByText('Asignación actual: Baja')).toBeVisible();
+  await manager.getByLabel('Nueva planta').selectOption(annex.id);
+  await click(manager, 'Cambiar planta');
+  await expect(manager.getByText('Asignación actual: Anexo')).toBeVisible();
+  await click(annexPlan, 'Desactivar plano');
+  await click(annexPlan, 'Activar plano');
+  await click(annexPlan, 'Desactivar plano');
+  await archiveRow('plano Mapa anexo', 'Plano archivado.');
+  await navigate(admin, 'Plantas');
+  await archiveRow('planta Anexo', /Reasigna a los efectivos/);
+  await click(manager, 'Retirar planta');
+  await expect(manager.getByText('Asignación actual: Sin planta')).toBeVisible();
+  await archiveRow('planta Anexo', 'Planta archivada.');
+  await navigate(admin, 'Asignación de efectivos a plantas');
+  await admin.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(first.id);
+  await admin.getByLabel('Nueva planta').selectOption(floor.id);
+  await click(admin, 'Asignar planta');
+  await expect(admin.getByText('Asignación actual: Baja')).toBeVisible();
+  assert.equal((await get('/users/field-officers')).find(o => o.id === first.id).floorId, floor.id);
+  await navigate(admin, 'Cámaras');
+  await admin.getByLabel('Referencia técnica').fill('CAM-B');
+  await click(admin, 'Crear cámara');
+  await click(admin, 'Desactivar cámara CAM-B');
+  await click(admin, 'Activar cámara CAM-B');
+  await archiveRow('cámara CAM-B', 'Cámara archivada.');
+  await post('/users/preauthorizations', { name: 'Temporal', email: 'temp@example.test', role: 'FIELD_OFFICER' });
+  await navigate(admin, 'Usuarios');
+  await archiveRow('usuario temp@example.test', 'Usuario archivado.');
+  assert.ok(!(await get('/users')).some(u => u.email === 'temp@example.test'));
+  assert.ok(!(await get('/cameras')).some(c => c.technicalReference === 'CAM-B'));
+  assert.ok(!(await get('/floor-plans')).some(p => p.name === 'Mapa anexo'));
+  assert.ok(!(await get('/floors')).some(f => f.id === annex.id));
+  await api(manager, 'DELETE', '/floors/' + floor.id, undefined, [403]);
+  await api(first.page, 'GET', '/floors?activeOnly=true', undefined, [403]);
+  await api(first.page, 'GET', '/users/' + first.id + '/floor', undefined, [403]);
+  await navigate(manager, 'Consola');
+  await expect(manager.getByAltText('Plano', { exact: true })).toBeVisible();
+  console.log('Plantas, planos, asignaciones, estado, permisos y archivo lógico');
+
   async function send(path, data) {
     const response = await admin.request.post('/api/' + path, { headers: { Authorization: 'Bearer ' + token }, data });
     assert.ok(response.ok(), path + ' ' + response.status());
@@ -75,7 +138,7 @@ export async function runCycle(browser, password, token, clip, restart) {
     const situationId = randomUUID();
     let sequence = 0;
     const event = (kind, extra) => send('detection-events', {
-      eventId: randomUUID(), situationId, kind, sequence: ++sequence, cameraId, zoneId,
+      eventId: randomUUID(), situationId, kind, sequence: ++sequence, cameraId,
       detectionType: 'SMOKE', priority: 'HIGH', detectedAt: new Date().toISOString(), ...extra,
     });
     const { alertId, eventId } = await event('INICIO', capture ? {
@@ -162,7 +225,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   assert.equal(await cancellations(), 2);
   await assign(first);
   await submit(first.page);
-  await admin.goto('/usuarios');
+  await navigate(admin, 'Usuarios');
   const account = admin.getByRole('listitem').filter({ hasText: 'ana@example.test' });
   await account.getByLabel('Cuenta habilitada').uncheck();
   await click(account, 'Guardar cambios');
