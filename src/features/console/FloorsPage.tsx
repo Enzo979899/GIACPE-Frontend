@@ -23,10 +23,10 @@ export function FloorsPage({ api, canEdit, onExpired }: {
     }
   }
 
-  async function archive(floor: Floor) {
-    if (await records.save(() => api.archiveFloor(floor.id), data => data, 'Planta archivada.',
-      floor.enabled ? 'Desactiva el plano antes de archivar la planta.'
-        : 'Reasigna a los efectivos o retira su asignación antes de archivar la planta.')) records.reload();
+  async function remove(floor: Floor) {
+    if (await records.save(() => api.deleteFloor(floor.id), data => data, 'Planta eliminada.',
+      floor.enabled ? 'Desactiva el plano antes de eliminar la planta.'
+        : 'Reasigna a los efectivos o retira su asignación antes de eliminar la planta.')) records.reload();
   }
 
   return <Panel>
@@ -39,6 +39,12 @@ export function FloorsPage({ api, canEdit, onExpired }: {
     {records.notice && <p role="status">{records.notice}</p>}
     {records.error && <p role="alert">{records.error}</p>}
     {!records.loading && !records.loadError && <>
+      {canEdit && <form className="compact-form" onSubmit={event => { event.preventDefault(); void create(); }}>
+        <Field label="Nombre de la planta">
+          <input value={name} onChange={event => setName(event.target.value)} disabled={disabled} required maxLength={150} />
+        </Field>
+        <Button type="submit" disabled={!name.trim() || disabled}>Guardar planta</Button>
+      </form>}
       {!floors.length && <p>No hay plantas registradas.</p>}
       <ul className="facility-list">
         {floors.map(floor => <li key={floor.id}>
@@ -47,17 +53,12 @@ export function FloorsPage({ api, canEdit, onExpired }: {
             <p className="text-sm text-muted">{plans.find(plan => plan.id === floor.planId)?.name ?? 'Sin plano'}</p>
           </div>
           {canEdit && <div className="facility-actions">
-            <ArchiveButton label={'planta ' + floor.name} disabled={disabled} onConfirm={() => archive(floor)} />
+            <ArchiveButton action="delete" label={'planta ' + floor.name} disabled={disabled}
+              blocked={floor.enabled ? 'Desactiva el plano asignado antes de eliminar la planta.' : undefined}
+              onConfirm={() => remove(floor)} />
           </div>}
         </li>)}
       </ul>
-      {canEdit && <form onSubmit={event => { event.preventDefault(); void create(); }}>
-        <h3>Crear planta</h3>
-        <Field label="Nombre de la planta">
-          <input value={name} onChange={event => setName(event.target.value)} disabled={disabled} required maxLength={150} />
-        </Field>
-        <Button type="submit" disabled={!name.trim() || disabled}>Guardar planta</Button>
-      </form>}
     </>}
   </Panel>;
 }

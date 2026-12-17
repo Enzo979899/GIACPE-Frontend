@@ -13,10 +13,13 @@ export function relativePoint(clientX: number, clientY: number, bounds: Pick<DOM
 }
 
 export interface FloorPlansPort {
+  createCamera(planId: string, input: import('../cameras/cameras.ts').CameraInput): Promise<Position>;
+  archived(): Promise<Plan['plan'][]>;
+  restore(id: string): Promise<void>;
   savePosition(planId: string, position: Position): Promise<Position>;
   removePosition(planId: string, cameraId: string): Promise<void>;
   deactivate(floorId: string): Promise<void>;
-  archiveFloor(id: string): Promise<void>;
+  deleteFloor(id: string): Promise<void>;
   archivePlan(id: string): Promise<void>;
   list(): Promise<Plan['plan'][]>;
   createFloor(name: string): Promise<Floor>;

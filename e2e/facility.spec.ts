@@ -24,62 +24,65 @@ test('global administrator manages floors and handles assignment conflicts', asy
     return route.fulfill({ status: 204 });
   });
   await page.goto('/plantas');
-  const archive = page.getByRole('button', { name: 'Archivar planta Norte' });
+  const archive = page.getByRole('button', { name: 'Eliminar planta Norte' });
   await archive.click();
   await page.getByRole('dialog').getByText('Cancelar').click();
   expect(attempts).toBe(0);
   await archive.click();
-  await page.getByText('Confirmar archivo').click();
+  await page.getByText('Confirmar eliminación').click();
   await expect(page.getByRole('alert')).toContainText('Reasigna a los efectivos');
   await archive.click();
-  await page.getByText('Confirmar archivo').click();
+  await page.getByText('Confirmar eliminación').click();
   await expect(page.getByText('No hay plantas registradas.')).toBeVisible();
   expect(attempts).toBe(2);
 });
 
-test('admin creates, edits, deactivates, reactivates and archives a camera', async ({ page }) => {
+test('admin creates a camera in a plan, changes its status and archives it from the catalogue', async ({ page }) => {
   await mockSession(page, 'ROLE_GLOBAL_ADMIN');
   await page.route('**/api/auth/csrf', r => r.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
-  let camera = { id: 'c', technicalReference: 'CAM-01', status: 'ACTIVE' };
+  const plan = { id: 'p', name: 'Principal', enabled: false, floorId: null };
   let listed = false;
   let tracking = true;
-  await page.route('**/api/cameras**', route => {
-    const req = route.request();
-    const path = new URL(req.url()).pathname;
-    if (req.method() === 'GET') return route.fulfill({ json: listed ? [camera] : [] });
-    expect(req.headers()['x-csrf']).toBe('test');
-    if (req.method() === 'DELETE') {
-      expect(path).toBe('/api/cameras/c');
-      listed = false;
-      return route.fulfill({ status: 204 });
-    }
-    const data = req.postDataJSON();
-    if (path.endsWith('/status')) {
-      expect(req.method()).toBe('PUT');
-      expect(data).toEqual({ status: camera.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' });
-      if (tracking) return route.fulfill({ status: 409 });
-    } else {
-      expect(req.method()).toBe(listed ? 'PUT' : 'POST');
-      expect(data).toEqual({ technicalReference: listed ? 'CAM-02' : 'CAM-01', status: 'ACTIVE' });
-    }
-    camera = { ...camera, ...data };
+  let status = 'ACTIVE';
+  await page.route('**/api/floors', r => r.fulfill({ json: [] }));
+  await page.route('**/api/floor-plans', r => r.fulfill({ json: [plan] }));
+  await page.route('**/api/floor-plans?archived=true', r => r.fulfill({ json: [] }));
+  await page.route('**/api/floor-plans/p', r => r.fulfill({ json: {
+    plan, cameras: listed ? [{ targetId: 'c', x: .5, y: .5 }] : [],
+  } }));
+  await page.route('**/api/floor-plans/p/image', r => r.fulfill({ status: 404 }));
+  await page.route('**/api/floor-plans/p/cameras', r => {
+    expect(r.request().method()).toBe('POST');
+    expect(r.request().postDataJSON()).toEqual({ technicalReference: 'CAM-01', status });
     listed = true;
-    return route.fulfill({ json: camera });
+    return r.fulfill({ status: 201, json: { targetId: 'c', x: .5, y: .5 } });
   });
-  await page.goto('/camaras');
+  const camera = () => ({ id: 'c', technicalReference: 'CAM-01', status, videoReference: null });
+  await page.route('**/api/cameras', r => r.fulfill({ json: listed ? [camera()] : [] }));
+  await page.route('**/api/cameras/c/status', r => {
+    if (tracking) return r.fulfill({ status: 409 });
+    status = r.request().postDataJSON().status;
+    return r.fulfill({ json: camera() });
+  });
+  await page.route('**/api/cameras/c', r => {
+    expect(r.request().method()).toBe('DELETE');
+    listed = false;
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto('/planos');
+  await page.getByRole('button', { name: 'Editar posiciones' }).click();
   await page.getByLabel('Referencia técnica').fill('CAM-01');
-  await page.getByText('Crear cámara').click();
-  await page.getByRole('button', { name: 'Editar cámara CAM-01' }).click();
-  await page.getByLabel('Referencia técnica').fill('CAM-02');
-  await page.getByText('Guardar cambios').click();
-  const deactivate = page.getByRole('button', { name: 'Desactivar cámara CAM-02' });
+  await page.getByRole('button', { name: 'Crear cámara' }).click();
+  const deactivate = page.getByRole('button', { name: 'Desactivar cámara CAM-01' });
   await deactivate.click();
-  await expect(page.getByRole('alert')).toContainText('seguimiento de detección activo');
+  await expect(page.getByText(/seguimiento de detección activo/)).toBeVisible();
   tracking = false;
   await deactivate.click();
-  await page.getByRole('button', { name: 'Activar cámara CAM-02', exact: true }).click();
+  await page.getByRole('button', { name: 'Activar cámara CAM-01', exact: true }).click();
   await expect(deactivate).toBeVisible();
-  await page.getByRole('button', { name: 'Archivar cámara CAM-02' }).click();
+  await page.getByRole('link', { name: 'Cámaras', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Crear cámara' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Archivar cámara CAM-01' }).click();
   await page.getByText('Confirmar archivo').click();
   await expect(page.getByText('No hay cámaras registradas.')).toBeVisible();
 });
@@ -94,7 +97,7 @@ test('manager can view floors and cameras without editing controls', async ({ pa
 
   await page.goto('/plantas');
   await expect(page.getByText('Norte', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /archivar planta|guardar planta/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /eliminar planta|guardar planta/i })).toHaveCount(0);
   await page.getByRole('link', { name: 'Cámaras' }).click();
   await expect(page.getByText('CAM-01', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /editar cámara|crear cámara|configurar vídeo|activar cámara|archivar cámara/i })).toHaveCount(0);
@@ -149,7 +152,8 @@ test('admin associates, replaces and removes a prerecorded video after a denied 
   await save.click();
   await expect(page.getByText('Vídeo: sur.mp4')).toBeVisible();
   await configure.click();
-  await page.getByRole('button', { name: 'Retirar vídeo' }).click();
+  await page.getByRole('button', { name: /Retirar vídeo/ }).click();
+  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
   await expect(page.getByText('Vídeo: Sin asociar')).toBeVisible();
   expect(writes).toEqual(['norte.mp4', 'norte.mp4', 'sur.mp4', null].map(videoReference => ({ videoReference })));
 });
