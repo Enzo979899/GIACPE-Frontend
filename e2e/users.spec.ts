@@ -46,12 +46,8 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
 
   await page.goto('/usuarios');
   await page.getByText('Preautorizar o renovar').click();
-  for (const name of ['Generar invitación', 'Renovar enlace']) {
-    const button = page.getByRole('button', { name });
-    const gap = await button.evaluate(element =>
-      element.closest('form')!.getBoundingClientRect().right - element.getBoundingClientRect().right);
-    expect(Math.abs(gap)).toBeLessThan(1);
-  }
+  await expect(page.getByRole('button', { name: 'Actualizar lista' })).toHaveCount(0);
+  await expect(page.getByLabel('ID de usuario')).toHaveCount(0);
   await page.getByLabel('Nombre').fill(officer.name);
   await page.getByLabel('Correo electrónico').fill(officer.email);
   await page.getByLabel('Rol').selectOption(officer.role);
@@ -63,8 +59,8 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   await expect(page.getByText('Pendiente de activación')).toBeVisible();
   await page.getByRole('button', { name: 'Seleccionar para renovar invitación' }).click();
   await page.getByRole('button', { name: 'Renovar enlace' }).click();
-  const link = page.getByRole('link', { name: 'Abrir página de activación' });
-  await expect(link).toHaveAttribute('href', 'http://127.0.0.1:5174/activate#token=test-2');
+  await expect(page.getByRole('link', { name: 'Abrir página de activación' })).toHaveCount(0);
+  await expect(page.getByLabel('Enlace', { exact: true })).toHaveValue('http://127.0.0.1:5174/activate#token=test-2');
   await page.getByRole('button', { name: 'Copiar enlace' }).click();
   await expect(page.getByText('Enlace copiado.')).toBeVisible();
   if (info.project.name !== 'chromium') {

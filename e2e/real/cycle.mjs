@@ -65,17 +65,24 @@ export async function runCycle(browser, password, token, clip, restart) {
   const second = await enroll('luis', 'FIELD_OFFICER');
   console.log('Cuentas activadas');
   const navigate = (page, name) => page.getByRole('link', { name, exact: true }).click();
+  async function navigatePlans(section) {
+    await navigate(admin, 'Planos');
+    if (section) {
+      await navigate(admin.getByRole('navigation', { name: 'Gestión de planos' }), section);
+    }
+  }
   async function archiveRow(label, expected) {
     await click(admin, 'Archivar ' + label);
     await click(admin.getByRole('dialog'), 'Confirmar archivo');
     await expect(admin.getByText(expected)).toBeVisible();
   }
-  await navigate(admin, 'Plantas');
+  await navigatePlans('Plantas');
   await admin.getByLabel('Nombre de la planta').fill('Anexo');
   await click(admin, 'Guardar planta');
   await expect(admin.getByText('Anexo', { exact: true })).toBeVisible();
   const annex = (await get('/floors')).find(f => f.name === 'Anexo');
-  await navigate(admin, 'Planos');
+  await navigatePlans();
+  await click(admin, 'Cargar o asignar plano');
   await admin.getByLabel('Nombre del plano').fill('Mapa anexo');
   await expect(admin.getByRole('button', { name: 'Cargar plano' })).toBeDisabled();
   await admin.getByLabel(/Imagen PNG/).setInputFiles({ name: 'local.png', mimeType: 'image/png', buffer: png });
@@ -98,22 +105,30 @@ export async function runCycle(browser, password, token, clip, restart) {
   await click(annexPlan, 'Activar plano');
   await click(annexPlan, 'Desactivar plano');
   await archiveRow('plano Mapa anexo', 'Plano archivado.');
-  await navigate(admin, 'Plantas');
-  await archiveRow('planta Anexo', /Reasigna a los efectivos/);
+  await navigatePlans('Plantas');
+  async function deleteAnnex(expected) {
+    await click(admin, 'Eliminar planta Anexo');
+    await click(admin.getByRole('dialog'), 'Confirmar eliminación');
+    await expect(admin.getByText(expected)).toBeVisible();
+  }
+  await deleteAnnex(/Reasigna a los efectivos/);
   await click(manager, 'Retirar planta');
   await expect(manager.getByText('Asignación actual: Sin planta')).toBeVisible();
-  await archiveRow('planta Anexo', 'Planta archivada.');
+  await deleteAnnex('Planta eliminada.');
   await navigate(admin, 'Asignación de efectivos a plantas');
   await admin.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(first.id);
   await admin.getByLabel('Nueva planta').selectOption(floor.id);
   await click(admin, 'Asignar planta');
   await expect(admin.getByText('Asignación actual: Baja')).toBeVisible();
   assert.equal((await get('/users/field-officers')).find(o => o.id === first.id).floorId, floor.id);
-  await navigate(admin, 'Cámaras');
+  await navigatePlans();
+  const mainPlan = admin.getByRole('listitem').filter({ has: admin.getByText('Plano', { exact: true }) });
+  await click(mainPlan, 'Editar posiciones');
   await admin.getByLabel('Referencia técnica').fill('CAM-B');
   await click(admin, 'Crear cámara');
   await click(admin, 'Desactivar cámara CAM-B');
   await click(admin, 'Activar cámara CAM-B');
+  await navigatePlans('Cámaras');
   await archiveRow('cámara CAM-B', 'Cámara archivada.');
   await post('/users/preauthorizations', { name: 'Temporal', email: 'temp@example.test', role: 'FIELD_OFFICER' });
   await navigate(admin, 'Usuarios');
@@ -127,7 +142,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   await api(first.page, 'GET', '/users/' + first.id + '/floor', undefined, [403]);
   await navigate(manager, 'Consola');
   await expect(manager.getByAltText('Plano', { exact: true })).toBeVisible();
-  console.log('Plantas, planos, asignaciones, estado, permisos y archivo lógico');
+  console.log('Plantas, planos, asignaciones, cámaras y permisos');
 
   async function send(path, data) {
     const response = await admin.request.post('/api/' + path, { headers: { Authorization: 'Bearer ' + token }, data });

@@ -58,6 +58,10 @@
   }
   .workspace > h2 { @apply border-b border-line pb-4; }
   .workspace button { @apply transition-colors; }
+  .workspace form.compact-form { @apply flex flex-wrap items-end gap-3; }
+  .workspace .compact-form > label { @apply w-full max-w-64; }
+  .workspace .compact-form > p { @apply w-full; }
+  .workspace label > :is(input:not([type="checkbox"]), select) { @apply max-w-sm; }
   .workspace form > button { @apply justify-self-end; }
   .workspace .user > form { @apply items-end lg:grid-cols-[1fr_auto_auto]; }
   .workspace .user > button { @apply ms-auto block; }

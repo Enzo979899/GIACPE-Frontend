@@ -111,7 +111,6 @@ function Invitation({ invitation }: { invitation: InvitationData }) {
       </Field>
       <div className="facility-actions">
         <Button variant="secondary" onClick={copy}>Copiar enlace</Button>
-        <a href={link}>Abrir página de activación</a>
       </div>
       {message && <p role="status">{message}</p>}
     </section>
@@ -127,7 +126,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   const [query, setQuery] = useState('');
   const [enrolling, setEnrolling] = useState(false);
   const visible = listing.users?.filter(user => user.name.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')));
-  const renewInput = useRef<HTMLInputElement>(null);
+  const renewInput = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -226,7 +225,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
             setInvitation(null);
             setFeedback('');
           }}>{enrolling ? 'Ver usuarios' : 'Preautorizar o renovar'}</Button>
-          <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>
+          {!enrolling && <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>}
         </div>
       </div>
       <p role="status">{feedback}</p>
@@ -259,7 +258,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
       {enrolling && <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
           <h3>Preautorizar usuario</h3>
-          <form onSubmit={preauthorize}>
+          <form className="compact-form" onSubmit={preauthorize}>
             <Field label="Nombre">
               <input name="name" maxLength={150} required />
             </Field>
@@ -272,10 +271,13 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
         </div>
         <div className="space-y-4">
           <h3>Renovar invitación</h3>
-          <form onSubmit={renew}>
-            <Field label="ID de usuario">
-              <input ref={renewInput} value={renewId} onChange={(event) => setRenewId(event.target.value)}
-                pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" required />
+          <form className="compact-form" onSubmit={renew}>
+            <Field label="Usuario">
+              <select ref={renewInput} value={renewId} onChange={event => setRenewId(event.target.value)} required>
+                <option value="">Selecciona un usuario</option>
+                {listing.users?.filter(user => user.activationStatus !== 'ACTIVATED').map(user =>
+                  <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
+              </select>
             </Field>
             <Button type="submit" disabled={busy}>Renovar enlace</Button>
           </form>

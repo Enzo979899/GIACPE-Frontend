@@ -11,7 +11,7 @@ import { runCycle } from './cycle.mjs';
 
 async function buildBackend() {
   const archive = join(directory, 'backend.tar');
-  execFileSync('git', ['-C', '../GIACPE', 'archive', 'dev', '-o', archive]);
+  execFileSync('git', ['-C', '../GIACPE', 'archive', 'HEAD', '-o', archive]);
   execFileSync('tar', ['-xf', archive, '-C', directory]);
   execFileSync('./mvnw', ['-o', '-q', '-Dmaven.test.skip=true', 'package'], {
     cwd: directory, stdio: 'inherit',
@@ -85,7 +85,7 @@ try {
   server = await createServer({ cacheDir: join(directory, 'vite-cache'), server: { port: 5193, strictPort: true } });
   await server.listen();
   browser = await chromium.launch();
-  const clip = execFileSync('git', ['-C', '../GIACPE', 'show', 'dev:src/test/resources/evidence/selected-clip.mp4']);
+  const clip = execFileSync('git', ['-C', '../GIACPE', 'show', 'HEAD:src/test/resources/evidence/selected-clip.mp4']);
   await runCycle(browser, password, token, clip, async (cameraId, restartDatabase) => {
     await server.close();
     if (restartDatabase) {
