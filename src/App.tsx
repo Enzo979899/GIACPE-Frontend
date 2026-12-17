@@ -114,14 +114,18 @@ export function App({ notifications, archive, evidence, incidents, review, atten
       {canViewCases && <nav aria-label="Principal" className="main-nav">
         <NavLink to="/" end>{canViewFacility ? 'Consola' : 'Mis incidencias'}</NavLink>
         {canViewFacility && <>
-          <NavLink to="/plantas">Plantas</NavLink>
-          <NavLink to="/camaras">Cámaras</NavLink>
-          <NavLink to="/planos">Planos</NavLink>
+          <NavLink to="/planos" end className={pathname.startsWith('/planos/') ? 'border-mint bg-selected' : undefined}>Planos</NavLink>
           <NavLink to="/asignaciones">Asignación de efectivos a plantas</NavLink>
         </>}
         <NavLink to="/archivo">Archivo de casos</NavLink>
         {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
       </nav>}
+      {canViewFacility && (pathname === '/planos' || pathname.startsWith('/planos/')) &&
+        <nav className="main-nav" aria-label="Gestión de planos">
+          <Link to="/planos">Planos del recinto</Link>
+          <NavLink to="/planos/plantas">Plantas</NavLink>
+          <NavLink to="/planos/camaras">Cámaras</NavLink>
+        </nav>}
       {user && !canViewCases && <p role="alert">Tu cuenta no tiene acceso a la consola.</p>}
       {canViewCases && state?.denied && <p role="alert">No tienes permiso para acceder a esa sección.</p>}
       {message && <p role="status">{message}</p>}
@@ -148,12 +152,14 @@ export function App({ notifications, archive, evidence, incidents, review, atten
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <>
               <Route path="/asignaciones" element={<FloorAssignmentsPage plans={plans} api={floorAssignments} onExpired={expireSession} />} />
-              <Route path="/plantas" element={<FloorsPage api={plans} canEdit={canEditFacility} onExpired={expireSession} />} />
-              <Route path="/camaras" element={<CamerasPage api={cameras} canEdit={canEditFacility} onExpired={expireSession} />} />
+              <Route path="/plantas" element={<Navigate to="/planos/plantas" replace />} />
+              <Route path="/planos/plantas" element={<FloorsPage api={plans} canEdit={canEditFacility} onExpired={expireSession} />} />
+              <Route path="/camaras" element={<Navigate to="/planos/camaras" replace />} />
+              <Route path="/planos/camaras" element={<CamerasPage api={cameras} canEdit={canEditFacility} onExpired={expireSession} />} />
               <Route path="/planos" element={<PlansPage canEdit={canEditFacility} cameras={cameras} api={plans} onExpired={expireSession} />} />
             </>}
             <Route path="*" element={<Navigate to="/" replace state={{
-              denied: Boolean(user) && ['/archivo', '/usuarios', '/plantas', '/camaras', '/asignaciones', '/planos'].includes(pathname),
+              denied: Boolean(user) && ['/archivo', '/usuarios', '/plantas', '/camaras', '/asignaciones', '/planos', '/planos/plantas', '/planos/camaras'].includes(pathname),
             }} />} />
           </Routes>
         </>

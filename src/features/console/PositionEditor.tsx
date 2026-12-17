@@ -1,3 +1,5 @@
+import { CamerasPage } from '../cameras/CamerasPage.tsx';
+import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { useCallback, useState } from 'react';
 import { Button } from '../../shared/ui/Button.tsx';
 import { Field } from '../../shared/ui/Field.tsx';
@@ -9,28 +11,26 @@ import { relativePoint, type FloorPlansPort, type Plan } from './floorPlans.ts';
 type Props = { cameras: CamerasPort; api: FloorPlansPort; onExpired: () => void };
 type Selection = { id: string; label: string };
 
-export function PositionEditor({ plans, close, ...props }: Props & {
-  plans: Plan['plan'][]; close: () => void;
+export function PositionEditor({ plan, close, ...props }: Props & {
+  plan: Plan['plan']; close: () => void;
 }) {
-  const [id, setId] = useState('');
   const [busy, setBusy] = useState(false);
-  return <Panel>
-    <h2>Posiciones de cámaras</h2>
-    <Button variant="secondary" disabled={busy} onClick={close}>Volver a planos</Button>
-    <Field label="Plano para editar">
-      <select value={id} disabled={busy} onChange={event => setId(event.target.value)}>
-        <option value="">Selecciona un plano</option>
-        {plans.map(plan => <option key={plan.id} value={plan.id}>
-          {plan.name} · {plan.enabled ? 'Publicado' : plan.floorId ? 'Desactivado' : 'Sin asignar'}
-        </option>)}
-      </select>
-    </Field>
-    {id && <Placement key={id} {...props} id={id} setBusy={setBusy} />}
-  </Panel>;
+  const [revision, setRevision] = useState(0);
+  const [positionsRevision, setPositionsRevision] = useState(0);
+  return <>
+    <Panel>
+      <h2>Posiciones de cámaras · {plan.name}</h2>
+      <Button variant="secondary" disabled={busy} onClick={close}>Volver a planos</Button>
+      <Placement key={revision} {...props} id={plan.id} setBusy={setBusy}
+        onPositionsChanged={() => setPositionsRevision(value => value + 1)} />
+    </Panel>
+    <CamerasPage api={props.cameras} canEdit onExpired={props.onExpired}
+      positionsRevision={positionsRevision} scope={{ id: plan.id, enabled: plan.enabled, plans: props.api }} onChanged={() => setRevision(value => value + 1)} />
+  </>;
 }
 
-function Placement({ id, api, cameras, onExpired, setBusy }: Props & {
-  id: string; setBusy: (busy: boolean) => void;
+function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }: Props & {
+  id: string; setBusy: (busy: boolean) => void; onPositionsChanged: () => void;
 }) {
   const load = useCallback(async () => {
     const [details, image, cameraList] = await Promise.all([
@@ -64,7 +64,7 @@ function Placement({ id, api, cameras, onExpired, setBusy }: Props & {
   async function submit(target: Selection) {
     setBusy(true);
     const { id: targetId } = target;
-    await save(() => api.savePosition(id, { targetId, x: Number(point.x) / 100, y: Number(point.y) / 100 }),
+    const saved = await save(() => api.savePosition(id, { targetId, x: Number(point.x) / 100, y: Number(point.y) / 100 }),
       (previous, saved) => ({
         ...previous,
         details: { ...previous.details, cameras: [
@@ -72,6 +72,7 @@ function Placement({ id, api, cameras, onExpired, setBusy }: Props & {
         ] },
       }), 'Posición guardada · ' + target.label,
       'Conflicto de posición. Comprueba si la cámara ya figura en otro plano activo.');
+    if (saved && !details.cameras.some(position => position.targetId === targetId)) onPositionsChanged();
     setShowResult(true);
     setBusy(false);
   }
@@ -81,7 +82,10 @@ function Placement({ id, api, cameras, onExpired, setBusy }: Props & {
     const removed = await save(() => api.removePosition(id, target.id), previous => ({
       ...previous, details: { ...previous.details, cameras: previous.details.cameras.filter(p => p.targetId !== target.id) },
     }), 'Posición retirada.', 'Desactiva el plano antes de retirar una cámara.');
-    if (removed) setPoint({ x: '', y: '' });
+    if (removed) {
+      setPoint({ x: '', y: '' });
+      onPositionsChanged();
+    }
     setShowResult(true);
     setBusy(false);
   }
@@ -136,7 +140,7 @@ function Placement({ id, api, cameras, onExpired, setBusy }: Props & {
       <div className="facility-actions">
         {selected && details.cameras.some(p => p.targetId === selected.id) && (details.plan.enabled
           ? <p className="text-sm text-muted">Desactiva el plano para retirar la posición.</p>
-          : <Button variant="secondary" onClick={() => remove(selected)}>Retirar posición</Button>)}
+          : <ArchiveButton action="delete" verb="Retirar posición" label={selected.label} disabled={busy} onConfirm={() => void remove(selected)} />)}
         <Button type="submit" disabled={!selected || !valid}>Guardar posición</Button>
       </div>
       {showResult && notice && <p role="status">{notice}</p>}

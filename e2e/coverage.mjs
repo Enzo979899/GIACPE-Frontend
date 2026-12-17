@@ -34,7 +34,7 @@ const cases = {
   30: ['global administrator manages floors', 'manager can view floors'],
   31: ['GLOBAL_ADMIN consults, assigns', 'MANAGER consults, assigns'],
   32: ['admin associates, replaces'],
-  33: ['admin creates, edits, deactivates'],
+  33: ['admin creates a camera in a plan, changes its status and archives it from the catalogue'],
   34: ['alert review: confirmation'],
   35: ['alert review: discard'],
   36: ['alert review: confirmation without evidence', 'alert review: discard'],

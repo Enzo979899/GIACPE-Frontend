@@ -198,7 +198,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
 
           <section aria-label="Detalle de planta" aria-live="polite" className="space-y-4 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
             {detail}
-            <h2 className="text-lg">{floor?.name ?? 'Detalle de planta'}</h2>
+            <h2 className="text-lg">{floor ? (plan ? floor.name + ': ' + plan.plan.name : floor.name) : 'Detalle de planta'}</h2>
             {cameraRecords.loading && <p role="status">Cargando cámaras…</p>}
             {cameraRecords.loadError && (
               <>
