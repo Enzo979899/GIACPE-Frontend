@@ -72,8 +72,20 @@ test('admin creates a camera in a plan, changes its status and archives it from 
   await page.goto('/planos');
   await page.getByRole('button', { name: 'Editar posiciones' }).click();
   await page.getByLabel('Referencia técnica').fill('CAM-01');
+<<<<<<< HEAD
+<<<<<<< HEAD
+  await expect(page.getByLabel('Zona')).toHaveCount(0);
+=======
+>>>>>>> 08e0281fdc3ef3766e5f3915684e5afd5153436a
+  await page.getByText('Crear cámara').click();
+  await page.getByRole('button', { name: 'Editar cámara CAM-01' }).click();
+  await page.getByLabel('Referencia técnica').fill('CAM-02');
+  await page.getByText('Guardar cambios').click();
+  const deactivate = page.getByRole('button', { name: 'Desactivar cámara CAM-02' });
+=======
   await page.getByRole('button', { name: 'Crear cámara' }).click();
   const deactivate = page.getByRole('button', { name: 'Desactivar cámara CAM-01' });
+>>>>>>> c18bc16b5b2544fd1a6a026bead43023fbe2dc1b
   await deactivate.click();
   await expect(page.getByText(/seguimiento de detección activo/)).toBeVisible();
   tracking = false;

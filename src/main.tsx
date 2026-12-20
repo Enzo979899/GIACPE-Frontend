@@ -12,6 +12,7 @@ import { sessionApi } from './features/auth/sessionApi.ts';
 import { camerasApi } from './features/cameras/camerasApi.ts';
 import { usersApi } from './features/users/usersApi.ts';
 import { floorAssignmentsApi } from './features/users/floorAssignmentsApi.ts';
+import { videoAnalysisApi } from './features/video-analysis/videoAnalysisApi.ts';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -19,6 +20,6 @@ if (!root) throw new Error('Falta el contenedor de GIACPE.');
 
 createRoot(root).render(
   <BrowserRouter>
-    <App notifications={notificationApi} archive={archiveApi} evidence={evidenceApi} incidents={incidentApi} review={reviewApi} attention={attentionApi} plans={floorPlansApi} session={sessionApi} cameras={camerasApi} users={usersApi} floorAssignments={floorAssignmentsApi} />
+    <App notifications={notificationApi} archive={archiveApi} evidence={evidenceApi} incidents={incidentApi} review={reviewApi} attention={attentionApi} plans={floorPlansApi} session={sessionApi} cameras={camerasApi} users={usersApi} floorAssignments={floorAssignmentsApi} videoAnalysis={videoAnalysisApi} />
   </BrowserRouter>,
 );
