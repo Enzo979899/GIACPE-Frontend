@@ -23,8 +23,10 @@ import { Login } from './features/auth/Login.tsx';
 
 import { HttpError } from './shared/errors.ts';
 import type { Credentials, Session, SessionPort } from './features/auth/session.ts';
+import type { VideoAnalysisPort } from './features/video-analysis/videoAnalysis.ts';
+import { VideoAnalysisPage } from './features/video-analysis/VideoAnalysisPage.tsx';
 
-export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, cameras, users, floorAssignments }: {
+export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, cameras, users, floorAssignments, videoAnalysis }: {
   archive: ArchivePort;
   evidence: EvidencePort;
   incidents: IncidentPort;
@@ -33,6 +35,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   attention: AttentionPort;
   plans: FloorPlansPort;
   session: SessionPort; cameras: CamerasPort; users: UsersPort; floorAssignments: FloorAssignmentsPort;
+  videoAnalysis: VideoAnalysisPort;
 }) {
   const [user, setUser] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
@@ -118,6 +121,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
           <NavLink to="/asignaciones">Asignación de efectivos a plantas</NavLink>
         </>}
         <NavLink to="/archivo">Archivo de casos</NavLink>
+          <NavLink to="/analisis-video">Análisis de vídeo</NavLink>
         {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
       </nav>}
       {canViewFacility && (pathname === '/planos' || pathname.startsWith('/planos/')) &&
@@ -150,6 +154,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
             {canViewCases && <Route path="/archivo" element={<ArchivePage api={archive} admin={canEditFacility}
               central={canViewFacility} expire={expireSession} />} />}
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
+            {canViewFacility && <Route path="/analisis-video" element={<VideoAnalysisPage api={videoAnalysis} cameras={cameras} canUpload={canEditFacility} onExpired={expireSession} />} />}
             {canViewFacility && <>
               <Route path="/asignaciones" element={<FloorAssignmentsPage plans={plans} api={floorAssignments} onExpired={expireSession} />} />
               <Route path="/plantas" element={<Navigate to="/planos/plantas" replace />} />
@@ -159,7 +164,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
               <Route path="/planos" element={<PlansPage canEdit={canEditFacility} cameras={cameras} api={plans} onExpired={expireSession} />} />
             </>}
             <Route path="*" element={<Navigate to="/" replace state={{
-              denied: Boolean(user) && ['/archivo', '/usuarios', '/plantas', '/camaras', '/asignaciones', '/planos', '/planos/plantas', '/planos/camaras'].includes(pathname),
+              denied: Boolean(user) && ['/archivo', '/usuarios', '/plantas', '/camaras', '/asignaciones', '/planos', '/planos/plantas', '/planos/camaras', '/analisis-video'].includes(pathname),
             }} />} />
           </Routes>
         </>
