@@ -12,8 +12,9 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
   api: VideoAnalysisPort; cameras: CamerasPort; canUpload: boolean; onExpired: () => void;
 }) {
   const loadCameras = useCallback(() => cameras.list(), [cameras]);
+  const loadJobs = useCallback(() => api.list(), [api]);
   const records = useRecords(loadCameras, onExpired);
-  const jobs = useRecords(() => api.list(), onExpired);
+  const jobs = useRecords(loadJobs, onExpired);
   const [cameraId, setCameraId] = useState('');
   const [video, setVideo] = useState<File>();
   const [job, setJob] = useState<AnalysisJob>();

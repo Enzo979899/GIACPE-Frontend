@@ -121,7 +121,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
           <NavLink to="/asignaciones">Asignación de efectivos a plantas</NavLink>
         </>}
         <NavLink to="/archivo">Archivo de casos</NavLink>
-          <NavLink to="/analisis-video">Análisis de vídeo</NavLink>
+        {canViewFacility && <NavLink to="/analisis-video">Análisis de vídeo</NavLink>}
         {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
       </nav>}
       {canViewFacility && (pathname === '/planos' || pathname.startsWith('/planos/')) &&
