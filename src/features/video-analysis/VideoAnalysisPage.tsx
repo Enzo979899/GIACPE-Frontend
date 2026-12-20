@@ -8,6 +8,8 @@ import type { CamerasPort } from '../cameras/cameras.ts';
 import type { AnalysisJob, VideoAnalysisPort } from './videoAnalysis.ts';
 import { statusLabels } from './videoAnalysis.ts';
 
+const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+
 export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
   api: VideoAnalysisPort; cameras: CamerasPort; canUpload: boolean; onExpired: () => void;
 }) {
@@ -43,6 +45,10 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
 
   async function submit() {
     if (!cameraId || !video || busy) return;
+    if (video.size > MAX_VIDEO_BYTES) {
+      setError('Selecciona un vídeo MP4 de hasta 1 GB.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -50,7 +56,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
     } catch (failure) {
       if (failure instanceof HttpError && failure.status === 401) onExpired();
       else if (failure instanceof HttpError && failure.status === 403) setError('No tienes permiso para subir vídeos.');
-      else if (failure instanceof HttpError && failure.status === 400) setError('Selecciona un vídeo MP4 válido de hasta 50 MB.');
+      else if (failure instanceof HttpError && failure.status === 400) setError('Selecciona un vídeo MP4 válido de hasta 1 GB.');
       else setError('No se pudo crear el trabajo de análisis.');
     } finally {
       setBusy(false);
