@@ -9,8 +9,11 @@ npm run dev
 ```
 
 Abre [GIACPE](http://127.0.0.1:5173/). Vite reenvía `/api` y `/activate` a Spring.
-Puedes cambiar el destino con `GIACPE_BACKEND_URL`. Al desplegar `dist/`, conserva
-esos reenvíos y sirve `index.html` para las rutas de React.
+Puedes cambiar el destino con `GIACPE_BACKEND_URL`. Para Dokploy, selecciona el
+`Dockerfile` de la raíz y el puerto **8080**. El contenedor Nginx sirve las
+rutas de React y reenvía `/api`, `/activate` y Swagger al backend. Configura
+`GIACPE_BACKEND_URL=http://<servicio-backend>:8080` en ejecución y conecta
+ambos servicios a la misma red privada. La ruta de salud es `/healthz`.
 
 El módulo `src/features/auth` contiene el formulario y el puerto de sesión.
 `src/main.tsx` conecta el adaptador de Spring con la aplicación. El cliente

@@ -28,6 +28,12 @@ export async function write<T = void>(method: 'POST' | 'PUT' | 'DELETE', url: st
   return response.data;
 }
 
+export async function writeMultipart<T>(url: string, data: FormData): Promise<T> {
+  const csrf = await readJson<{ headerName: string; token: string }>('/api/auth/csrf');
+  const response = await http.post<T>(url, data, { headers: { [csrf.headerName]: csrf.token } });
+  return response.data;
+}
+
 export async function readBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   const { data } = await http.get<Blob>(path, { responseType: 'blob', signal });
   return data;
