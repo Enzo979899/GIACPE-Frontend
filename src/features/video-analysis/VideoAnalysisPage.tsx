@@ -23,12 +23,22 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
 
   useEffect(() => {
     if (!job || job.status === 'SUCCEEDED' || job.status === 'FAILED') return;
-    const timer = window.setInterval(() => {
-      void api.get(job.id).then(setJob).catch(failure => {
+    let active = true;
+    const poll = () => {
+      void api.get(job.id).then(next => {
+        if (active && next.id === job.id) setJob(next);
+      }).catch(failure => {
+        if (!active) return;
         if (failure instanceof HttpError && failure.status === 401) onExpired();
       });
+    };
+    const timer = window.setInterval(() => {
+      poll();
     }, 3000);
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [api, job, onExpired]);
 
   async function submit() {
