@@ -5,6 +5,8 @@ export type HumanReport = { incidentId: string; alertId: string; aiReport: strin
 
 export interface IncidentReportPort {
   report(id: string): Promise<HumanReport>;
+  deleteHuman(id: string): Promise<HumanReport>;
+  deleteAutomatic(id: string): Promise<HumanReport>;
 }
 
 export function reportContent(draft: string) {

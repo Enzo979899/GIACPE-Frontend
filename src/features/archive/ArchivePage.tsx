@@ -147,8 +147,8 @@ function CasePanel({ api, reports, evidence, kind, admin, id, row, expire, archi
         </> : <p>Este caso no se puede archivar.</p>}
       <HistoryEntries zoneId={data.history.zoneId} entries={data.history.entries} />
       {kind === 'incidents' && <>
-        <IncidentDocuments id={id} api={reports} expire={expire} />
-        <EvidencePanel api={evidence} source="incidents" id={id} expire={expire} />
+        <IncidentDocuments id={id} api={reports} expire={expire} canDelete={admin} />
+        <EvidencePanel api={evidence} source="incidents" id={id} expire={expire} canDelete={admin} />
       </>}
     </>}
   </article>;

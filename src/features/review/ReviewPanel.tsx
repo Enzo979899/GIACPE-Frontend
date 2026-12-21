@@ -10,6 +10,7 @@ import { AiReport } from '../../shared/ui/AiReport.tsx';
 
 type Props = {
   evidence: EvidencePort;
+  canDelete: boolean;
   api: ReviewPort;
   initial?: string;
   names: { cameras: Record<string, string> };
@@ -69,7 +70,7 @@ function Retry({ reload }: { reload: () => void }) {
     <Button variant="secondary" onClick={reload}>Reintentar</Button></div>;
 }
 
-function Review({ evidence, api, id, names, expire, refresh, archived }: Props & { id: string; archived: boolean }) {
+function Review({ evidence, api, id, names, expire, refresh, archived, canDelete }: Props & { id: string; archived: boolean }) {
   const load = useCallback(() => api.detail(id), [api, id]);
   const detail = useRecords(load, expire);
   const [reason, setReason] = useState('');
@@ -117,7 +118,7 @@ function Review({ evidence, api, id, names, expire, refresh, archived }: Props &
         <p>{names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
         <AiReport report={a.aiReport} />
-        <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} />
+        <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} canDelete={canDelete} />
         <h4 className="border-t border-line pt-3">Evolución</h4>
         {!detail.data?.history.length && <p>Sin cambios registrados.</p>}
         <ol className="max-h-48 space-y-2 overflow-auto text-sm">

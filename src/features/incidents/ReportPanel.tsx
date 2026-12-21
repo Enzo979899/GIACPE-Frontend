@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
+import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { IncidentHistory } from './IncidentHistory.tsx';
 import type { IncidentPort } from './incidents.ts';
 import { incidentId, reportContent } from './report.ts';
@@ -20,9 +21,9 @@ export function ReportLookup({ open }: { open: (id: string) => void }) {
   </form>;
 }
 
-type Props = { id: string; api: IncidentPort; expire: () => void; refresh: () => void; close: () => void };
+type Props = { id: string; api: IncidentPort; expire: () => void; refresh: () => void; close: () => void; canDelete?: boolean };
 
-export function ReportPanel({ id, api, expire, refresh, close }: Props) {
+export function ReportPanel({ id, api, expire, refresh, close, canDelete = false }: Props) {
   const load = useCallback(() => api.report(id), [api, id]);
   const record = useRecords(load, expire);
   const [draft, setDraft] = useState('');
@@ -50,9 +51,17 @@ export function ReportPanel({ id, api, expire, refresh, close }: Props) {
       <Button onClick={record.reload}>Reintentar consulta</Button>
     </> : <>
       <p>Resuelta · Alerta de origen · {report.alertId}</p>
-      <AiReport report={report.aiReport} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <AiReport report={report.aiReport} />
+        {canDelete && report.aiReport && <ArchiveButton action="delete" label="informe automático"
+          disabled={record.busy} onConfirm={() => void removeAutomatic()} />}
+      </div>
       {report.status === 'COMPLETED' ? <>
-        <p role="status" className="text-mint">Estado documental · Completado</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-mint">Estado documental · Completado</p>
+          {canDelete && <ArchiveButton action="delete" label="informe humano"
+            disabled={record.busy} onConfirm={() => void removeHuman()} />}
+        </div>
         <p className="text-sm text-muted">Autor · {report.authorId} · {new Date(report.completedAt).toLocaleString('es-ES')}</p>
         <p className="rounded-md bg-ink p-3 whitespace-pre-wrap">{report.content}</p>
       </> : <fieldset disabled={record.busy} className="min-w-0 space-y-3">
@@ -76,4 +85,16 @@ export function ReportPanel({ id, api, expire, refresh, close }: Props) {
       <IncidentHistory id={id} api={api} expire={expire} revision={report.status === 'COMPLETED' ? 1 : 0} />
     </>}
   </section>;
+
+  async function removeHuman() {
+    const saved = await record.save(() => api.deleteHuman(id), (_, result) => result,
+      'Informe humano eliminado.', 'No se pudo eliminar el informe humano.');
+    if (saved) refresh();
+  }
+
+  async function removeAutomatic() {
+    const saved = await record.save(() => api.deleteAutomatic(id), (_, result) => result,
+      'Informe automático eliminado.', 'No se pudo eliminar el informe automático.');
+    if (saved) refresh();
+  }
 }
