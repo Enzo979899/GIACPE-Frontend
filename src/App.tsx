@@ -151,7 +151,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
                   <ConsolePage evidence={evidence} key={user.email + canViewFacility} central={canViewFacility} incidents={incidents} review={review} attention={attention} plans={plans} cameras={cameras} onExpired={expireSession} />
             } />
-            {canViewCases && <Route path="/archivo" element={<ArchivePage api={archive} admin={canEditFacility}
+            {canViewCases && <Route path="/archivo" element={<ArchivePage api={archive} reports={incidents} evidence={evidence} admin={canEditFacility}
               central={canViewFacility} expire={expireSession} />} />}
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <Route path="/analisis-video" element={<VideoAnalysisPage api={videoAnalysis} cameras={cameras} canUpload={canEditFacility} onExpired={expireSession} />} />}

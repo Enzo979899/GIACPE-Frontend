@@ -3,10 +3,14 @@ import { Button } from '../../shared/ui/Button.tsx';
 import { Panel } from '../../shared/ui/Panel.tsx';
 import { useRecords } from '../../shared/useRecords.ts';
 import { HistoryEntries } from '../incidents/IncidentHistory.tsx';
+import { IncidentDocuments } from '../incidents/IncidentDocuments.tsx';
+import type { IncidentReportPort } from '../incidents/report.ts';
+import { EvidencePanel } from '../evidence/EvidencePanel.tsx';
+import type { EvidencePort } from '../evidence/evidence.ts';
 import { priorities, types, tones, validRange } from '../operations/activeAttention.ts';
 import { eligible, type ArchiveFilters, type ArchivePort, type CaseRow, type Kind } from './archive.ts';
 
-type Props = { api: ArchivePort; admin: boolean; expire: () => void };
+type Props = { api: ArchivePort; reports: IncidentReportPort; evidence: EvidencePort; admin: boolean; expire: () => void };
 const statuses = { RESOLVED: 'Resuelta', DISCARDED: 'Descartada' };
 
 export function ArchivePage({ central, ...props }: Props & { central: boolean }) {
@@ -107,7 +111,7 @@ export function ArchivePage({ central, ...props }: Props & { central: boolean })
   </Panel>;
 }
 
-function CasePanel({ api, kind, admin, id, row, expire, archive, close }: Props & {
+function CasePanel({ api, reports, evidence, kind, admin, id, row, expire, archive, close }: Props & {
   kind: Kind; id: string; row: CaseRow; archive: ArchivePort['archive']; close: () => void;
 }) {
   const load = useCallback(async () => {
@@ -142,6 +146,10 @@ function CasePanel({ api, kind, admin, id, row, expire, archive, close }: Props 
           <Button className="justify-self-end" disabled={busy} onClick={confirmArchive}>Confirmar archivo</Button>
         </> : <p>Este caso no se puede archivar.</p>}
       <HistoryEntries zoneId={data.history.zoneId} entries={data.history.entries} />
+      {kind === 'incidents' && <>
+        <IncidentDocuments id={id} api={reports} expire={expire} />
+        <EvidencePanel api={evidence} source="incidents" id={id} expire={expire} />
+      </>}
     </>}
   </article>;
 }
