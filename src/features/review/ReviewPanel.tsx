@@ -6,6 +6,7 @@ import { useRecords } from '../../shared/useRecords.ts';
 import { HttpError } from '../../shared/errors.ts';
 import { priorities, tones, states } from '../operations/activeAttention.ts';
 import { canDecide, statuses, type Decision, type Incident, type ReviewPort } from './review.ts';
+import { AiReport } from '../../shared/ui/AiReport.tsx';
 
 type Props = {
   evidence: EvidencePort;
@@ -115,6 +116,7 @@ function Review({ evidence, api, id, names, expire, refresh, archived }: Props &
         <p className="text-sm text-muted">{a.id} · {date(a.detectedAt)}</p>
         <p>{names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
+        <AiReport report={a.aiReport} />
         <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} />
         <h4 className="border-t border-line pt-3">Evolución</h4>
         {!detail.data?.history.length && <p>Sin cambios registrados.</p>}

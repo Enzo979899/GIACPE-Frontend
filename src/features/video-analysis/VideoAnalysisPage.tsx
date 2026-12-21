@@ -6,7 +6,7 @@ import { Field } from '../../shared/ui/Field.tsx';
 import { Panel } from '../../shared/ui/Panel.tsx';
 import type { CamerasPort } from '../cameras/cameras.ts';
 import type { AnalysisJob, VideoAnalysisPort } from './videoAnalysis.ts';
-import { statusLabels } from './videoAnalysis.ts';
+import { readAiReport, statusLabels } from './videoAnalysis.ts';
 
 const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 
@@ -90,6 +90,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
       <p>{job.fileName} · {statusLabels[job.status]}</p>
       {job.status === 'FAILED' && <p role="alert">{job.error ?? 'El análisis falló.'}</p>}
       {job.status === 'SUCCEEDED' && <p role="status">El resultado del análisis se ha recibido en Spring.</p>}
+      <AnalysisReport result={job.result} />
     </section>}
     <section className="space-y-2 border-t border-line pt-4" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -105,9 +106,24 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
             <strong>{item.fileName}</strong>
             <p className="text-sm text-muted">{statusLabels[item.status]} · {item.id.slice(0, 8)}</p>
             {item.error && <p role="alert" className="text-sm">{item.error}</p>}
+            <AnalysisReport result={item.result} />
           </div>
         </li>)}
       </ul>}
     </section>
   </Panel>;
+}
+
+function AnalysisReport({ result }: { result: string | null }) {
+  const report = readAiReport(result);
+  if (!report) return null;
+  return <details className="space-y-2">
+    <summary className="cursor-pointer text-mint">Informe de IA</summary>
+    {report.pending && <p role="status" className="text-sm">Pendiente de revisión humana: Qwen no pudo decidir de forma suficiente.</p>}
+    {report.suppressed && <p role="status" className="text-sm">Qwen no confirmó la detección; la evidencia queda conservada para consulta.</p>}
+    {report.available ? <>
+      <p className="text-sm text-muted">Informe generado por IA; requiere revisión humana.</p>
+      <p className="whitespace-pre-wrap text-sm">{report.text}</p>
+    </> : <p className="text-sm">El informe de IA no está disponible. Revisa el caso manualmente.</p>}
+  </details>;
 }

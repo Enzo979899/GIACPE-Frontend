@@ -3,6 +3,7 @@ import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
 import { states } from '../operations/activeAttention.ts';
 import { allowed, type Change, type IncidentPort } from './incidents.ts';
+import { AiReport } from '../../shared/ui/AiReport.tsx';
 
 const messages = {
   activate: 'Intervención activada.',
@@ -33,7 +34,10 @@ export function IncidentPanel({ id, api, floors, expire, refresh }: Props) {
 
   async function submit(change: Change) {
     if (!item || detail.busy || !allowed(item, change)) return;
-    const saved = await detail.save(() => api.change(id, change), (_, result) => result,
+    const saved = await detail.save(() => api.change(id, change), (_, result) => ({
+      ...result,
+      aiReport: result.aiReport ?? item.aiReport,
+    }),
       messages[change.action], 'La incidencia o el efectivo han cambiado. Revisa los datos actualizados.');
     confirm(undefined);
     select('');
@@ -52,6 +56,7 @@ export function IncidentPanel({ id, api, floors, expire, refresh }: Props) {
       <Button variant="secondary" onClick={detail.reload}>Reintentar consulta de incidencia</Button> : <>
         <p>Alerta de origen · {item.alertId}</p>
         <p>{item.status === 'RESOLVED' ? 'Resuelta' : states[item.status]} · {current ? name(current) : 'Sin asignar'}</p>
+        <AiReport report={item.aiReport} />
         {item.status !== 'RESOLVED' && <fieldset disabled={detail.busy} className="min-w-0 space-y-3">
           {pending ? <>
             <p>{pending.action === 'reassign' ? 'Reasignar a ' + name(pending.officerId) : 'Retirar la asignación'}.

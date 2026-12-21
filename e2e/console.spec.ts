@@ -41,16 +41,9 @@ test('navigation marks only the current screen', async ({ page }) => {
   await page.route('**/api/cameras**', route => route.fulfill({ json: [] }));
   await page.route('**/api/floors', r => r.fulfill({ json: [] }));
   await page.goto('/plantas');
-<<<<<<< HEAD
-<<<<<<< HEAD
   await expect(page.getByRole('link', { name: 'Zonas' })).toHaveCount(0);
-=======
->>>>>>> 08e0281fdc3ef3766e5f3915684e5afd5153436a
-  const current = page.getByRole('navigation', { name: 'Principal' }).locator('[aria-current="page"]');
-=======
   const current = page.getByRole('navigation', { name: 'Gestión de planos' }).locator('[aria-current="page"]');
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Planos', exact: true })).toBeVisible();
->>>>>>> c18bc16b5b2544fd1a6a026bead43023fbe2dc1b
   await expect(current).toHaveText('Plantas');
   await page.getByRole('link', { name: 'Cámaras' }).click();
   await expect(current).toHaveText('Cámaras');

@@ -7,7 +7,7 @@ vi.mock('../../shared/http/client.ts', () => ({ readJson: vi.fn() }));
 
 const item: Entry = {
   id: '1', type: 'ALERT', status: 'PENDING', maxPriority: 'HIGH',
-  cameraId: 'c', detectedAt: '2026-01-10T12:00:00Z', responsibleOfficerId: null,
+  cameraId: 'c', detectedAt: '2026-01-10T12:00:00Z', responsibleOfficerId: null, aiReport: null,
 };
 
 test('uses the three read endpoints with cancellation', async () => {

@@ -7,6 +7,7 @@ export type Alert = Location & {
   status: keyof typeof statuses;
   detectionType: string;
   evidenceAvailable: boolean;
+  aiReport: string | null;
 };
 export type Detail = { alert: Alert; history: { occurredAt: string; description: string }[] };
 export type Incident = Pick<Entry, 'id' | 'cameraId' | 'maxPriority' | 'status'> & { alertId: string };

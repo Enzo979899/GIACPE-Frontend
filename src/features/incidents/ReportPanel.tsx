@@ -4,6 +4,7 @@ import { Button } from '../../shared/ui/Button.tsx';
 import { IncidentHistory } from './IncidentHistory.tsx';
 import type { IncidentPort } from './incidents.ts';
 import { incidentId, reportContent } from './report.ts';
+import { AiReport } from '../../shared/ui/AiReport.tsx';
 
 export function ReportLookup({ open }: { open: (id: string) => void }) {
   const [value, setValue] = useState('');
@@ -49,6 +50,7 @@ export function ReportPanel({ id, api, expire, refresh, close }: Props) {
       <Button onClick={record.reload}>Reintentar consulta</Button>
     </> : <>
       <p>Resuelta · Alerta de origen · {report.alertId}</p>
+      <AiReport report={report.aiReport} />
       {report.status === 'COMPLETED' ? <>
         <p role="status" className="text-mint">Estado documental · Completado</p>
         <p className="text-sm text-muted">Autor · {report.authorId} · {new Date(report.completedAt).toLocaleString('es-ES')}</p>

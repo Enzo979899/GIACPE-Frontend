@@ -2,6 +2,7 @@ import { Button } from '../../shared/ui/Button.tsx';
 import { keyOf, elapsed, priorities, states, tones, types, validRange } from './activeAttention.ts';
 import type { Item, Filters, Location } from './activeAttention.ts';
 import type { useAttention } from './useAttention.ts';
+import { AiReport } from '../../shared/ui/AiReport.tsx';
 
 type Feed = ReturnType<typeof useAttention>;
 export type PlaceNames = { cameras: Record<string, string> };
@@ -23,6 +24,7 @@ export function Detail({ item, names, now, clear }: {
       <p className={tones[item.maxPriority]}>Prioridad {priorities[item.maxPriority] ?? 'desconocida'} · {states[item.status] ?? 'Sin estado'}</p>
       <p>{item.id}</p>
       {item.type === 'INCIDENT' && <p>Responsable: {item.responsibleOfficerId ?? 'Sin asignar'}</p>}
+      <AiReport report={item.aiReport} />
     </> : <><p>Incidencia: {item.incidentId}</p><p>Alerta: {item.alertId}</p></>}
     <p>{place(item, names)}</p>
     <p>{new Date(item.detectedAt).toLocaleString('es-ES')} · {elapsed(item.detectedAt, now)}</p>
