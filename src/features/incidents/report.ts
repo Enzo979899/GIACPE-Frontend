@@ -3,6 +3,10 @@ export type HumanReport = { incidentId: string; alertId: string; aiReport: strin
   | { status: 'COMPLETED'; content: string; authorId: string; completedAt: string }
 );
 
+export interface IncidentReportPort {
+  report(id: string): Promise<HumanReport>;
+}
+
 export function reportContent(draft: string) {
   return draft.includes('\0') ? '' : draft.trim();
 }
