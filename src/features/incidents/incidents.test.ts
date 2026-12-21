@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { allowed, type Incident } from './incidents.ts';
 
-const open: Incident = { id: 'i', alertId: 'a', status: 'OPEN', responsibleOfficerId: null };
+const open: Incident = { id: 'i', alertId: 'a', status: 'OPEN', responsibleOfficerId: null, aiReport: null };
 const assigned: Incident = { ...open, status: 'IN_PROGRESS', responsibleOfficerId: 'one' };
 
 test('only open incidents can be activated, even without an officer', () => {

@@ -1,4 +1,4 @@
-export type HumanReport = { incidentId: string; alertId: string } & (
+export type HumanReport = { incidentId: string; alertId: string; aiReport: string | null } & (
   | { status: 'PENDING'; content: null; authorId: null; completedAt: null }
   | { status: 'COMPLETED'; content: string; authorId: string; completedAt: string }
 );

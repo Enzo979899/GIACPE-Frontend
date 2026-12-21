@@ -10,6 +10,7 @@ export type Entry = Location & {
   status: keyof typeof states;
   maxPriority: keyof typeof priorities;
   responsibleOfficerId: string | null;
+  aiReport: string | null;
 };
 export type Report = Location & { incidentId: string; alertId: string };
 export type Summary = {

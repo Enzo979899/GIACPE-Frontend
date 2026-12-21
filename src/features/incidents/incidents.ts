@@ -6,6 +6,7 @@ import type { FieldOfficerOption } from '../users/users.ts';
 export type Incident = Pick<Entry, 'id' | 'responsibleOfficerId'> & {
   alertId: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+  aiReport: string | null;
 };
 
 export type Change = { action: 'activate' } | { action: 'remove' }
