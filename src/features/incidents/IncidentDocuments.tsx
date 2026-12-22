@@ -18,6 +18,8 @@ export function IncidentDocuments({ id, api, expire, canDelete = false }: Props)
       <p role="alert">No se pudieron consultar los documentos de la incidencia.</p>
       <Button variant="secondary" onClick={record.reload}>Reintentar documentos</Button>
     </> : <>
+      {record.notice && <p role="status" className="text-mint">{record.notice}</p>}
+      {record.error && <p role="alert" className="text-danger">{record.error}</p>}
       <section aria-label="Informe automático">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h5>Informe automático</h5>

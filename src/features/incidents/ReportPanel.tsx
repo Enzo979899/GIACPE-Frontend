@@ -51,6 +51,8 @@ export function ReportPanel({ id, api, expire, refresh, close, canDelete = false
       <Button onClick={record.reload}>Reintentar consulta</Button>
     </> : <>
       <p>Resuelta · Alerta de origen · {report.alertId}</p>
+      {record.notice && <p role="status" className="text-mint">{record.notice}</p>}
+      {record.error && <p role="alert" className="text-danger">{record.error}</p>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <AiReport report={report.aiReport} />
         {canDelete && report.aiReport && <ArchiveButton action="delete" label="informe automático"
@@ -66,7 +68,6 @@ export function ReportPanel({ id, api, expire, refresh, close, canDelete = false
         <p className="rounded-md bg-ink p-3 whitespace-pre-wrap">{report.content}</p>
       </> : <fieldset disabled={record.busy} className="min-w-0 space-y-3">
         <legend>Estado documental · Pendiente</legend>
-        {record.error && <p role="alert" className="text-danger">{record.error}</p>}
         <label>Contenido del informe
           <textarea rows={5} className="block w-full rounded-md border border-line bg-ink p-3"
             readOnly={confirming} value={draft} onChange={event => setDraft(event.target.value)} />
