@@ -1,4 +1,4 @@
-import type { HumanReport } from './report.ts';
+import type { HumanReport, IncidentReportPort } from './report.ts';
 import type { Resolution } from './resolution.ts';
 import type { Entry } from '../operations/activeAttention.ts';
 import type { FieldOfficerOption } from '../users/users.ts';
@@ -23,8 +23,7 @@ export type HistoryEntry = {
   details: Record<string, unknown>;
 };
 
-export interface IncidentPort {
-  report(id: string): Promise<HumanReport>;
+export interface IncidentPort extends IncidentReportPort {
   completeReport(id: string, content: string): Promise<HumanReport>;
   resolve(id: string, command: Resolution): Promise<void>;
   history(id: string): Promise<{ zoneId?: string | null; entries: HistoryEntry[] }>;

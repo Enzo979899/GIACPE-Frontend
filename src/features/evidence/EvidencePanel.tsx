@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HttpError } from '../../shared/errors.ts';
 import { Button } from '../../shared/ui/Button.tsx';
+import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { labels, unavailable, type Evidence, type EvidencePort, type Source } from './evidence.ts';
 
-type Props = { api: EvidencePort; source: Source; id: string; expire: () => void };
+type Props = {
+  api: EvidencePort;
+  source: Source;
+  id: string;
+  expire: () => void;
+  canDelete?: boolean;
+  onChanged?: () => void;
+};
 
 function useEvidence<T>(load: (signal: AbortSignal) => Promise<T>, expire: () => void) {
   const [data, setData] = useState<T>();
@@ -50,12 +58,35 @@ export function EvidencePanel(props: Props) {
 }
 
 function Gallery(props: Props) {
-  const { api, source, id, expire } = props;
+  const { api, source, id, expire, canDelete = false } = props;
   const load = useCallback((signal: AbortSignal) => api.list(source, id, signal), [api, source, id]);
   const list = useEvidence(load, expire);
   const [selected, select] = useState<string>();
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  async function remove(entry: Evidence) {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await api.delete(source, id, entry.id);
+      select(undefined);
+      list.reload();
+      props.onChanged?.();
+    } catch (failure) {
+      const status = failure instanceof HttpError ? failure.status : undefined;
+      if (status === 401) expire();
+      else if (status === 403) setDeleteError('No tienes permiso para eliminar esta evidencia.');
+      else if (status === 404) setDeleteError('La evidencia ya no está disponible.');
+      else setDeleteError('No se pudo eliminar la evidencia.');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   if (!list.data) return list.feedback;
   return <>
+    {deleteError && <p role="alert" className="text-danger">{deleteError}</p>}
     {!list.data.length && <p>No hay evidencias registradas.</p>}
     <ul className="space-y-2">
       {list.data.map(entry => {
@@ -71,6 +102,8 @@ function Gallery(props: Props) {
             </Button>
             {active && <Preview {...props} entry={entry} />}
           </>}
+          {canDelete && !reason && <ArchiveButton action="delete" label={labels[entry.type].toLowerCase()}
+            disabled={deleting} onConfirm={() => void remove(entry)} />}
         </li>;
       })}
     </ul>

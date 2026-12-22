@@ -101,7 +101,8 @@ export function ArchivePage({ central, ...props }: Props & { central: boolean })
     {invalid && <p role="alert">La fecha final debe ser posterior a la inicial.</p>}
     {selected && <CasePanel key={selected.type + selected.id} {...props} row={selected}
       kind={selected.type === 'ALERT' ? 'alerts' : 'incidents'} id={selected.id}
-      admin={admin && !selected.archivedAt} archive={archive} close={() => select(undefined)} />}
+      canArchive={admin && !selected.archivedAt} canDelete={admin}
+      archive={archive} close={() => select(undefined)} />}
     {records.loading ? <p role="status">Consultando archivo…</p> : records.loadError || !records.data ?
       <p role="alert">No se pudo consultar el archivo. <Button onClick={records.reload}>Reintentar</Button></p> :
       <div className={admin ? 'grid gap-6 lg:grid-cols-2' : ''}>
@@ -111,14 +112,15 @@ export function ArchivePage({ central, ...props }: Props & { central: boolean })
   </Panel>;
 }
 
-function CasePanel({ api, reports, evidence, kind, admin, id, row, expire, archive, close }: Props & {
-  kind: Kind; id: string; row: CaseRow; archive: ArchivePort['archive']; close: () => void;
+function CasePanel({ api, reports, evidence, kind, canArchive, canDelete, id, row, expire, archive, close }: Props & {
+  kind: Kind; id: string; row: CaseRow; canArchive: boolean; canDelete: boolean;
+  archive: ArchivePort['archive']; close: () => void;
 }) {
   const load = useCallback(async () => {
     const history = await api.history(kind, id);
-    const allowed = admin && !history.archivedAt && eligible(kind, row.status);
+    const allowed = canArchive && !history.archivedAt && eligible(kind, row.status);
     return { history, allowed };
-  }, [admin, api, id, kind, row.status]);
+  }, [api, canArchive, id, kind, row.status]);
   const { data, loading, loadError, busy, error, notice, reload, save } = useRecords(load, expire);
 
   async function confirmArchive() {
@@ -147,8 +149,8 @@ function CasePanel({ api, reports, evidence, kind, admin, id, row, expire, archi
         </> : <p>Este caso no se puede archivar.</p>}
       <HistoryEntries zoneId={data.history.zoneId} entries={data.history.entries} />
       {kind === 'incidents' && <>
-        <IncidentDocuments id={id} api={reports} expire={expire} />
-        <EvidencePanel api={evidence} source="incidents" id={id} expire={expire} />
+        <IncidentDocuments id={id} api={reports} expire={expire} canDelete={canDelete} />
+        <EvidencePanel api={evidence} source="incidents" id={id} expire={expire} canDelete={canDelete} />
       </>}
     </>}
   </article>;

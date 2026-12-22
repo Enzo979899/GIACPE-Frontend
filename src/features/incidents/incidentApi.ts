@@ -7,6 +7,8 @@ const path = (id: string) => '/api/incidents/' + encodeURIComponent(id);
 
 export const incidentApi: IncidentPort = {
   report: id => readJson<HumanReport>(path(id) + '/report'),
+  deleteHuman: id => write<HumanReport>('DELETE', path(id) + '/report/human'),
+  deleteAutomatic: id => write<HumanReport>('DELETE', path(id) + '/report/automatic'),
   completeReport: (id, content) => write<HumanReport>('PUT', path(id) + '/report', { content }),
   resolve(id, command) {
     const requests = path(id) + '/resolution-requests';

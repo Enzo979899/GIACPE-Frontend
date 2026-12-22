@@ -20,6 +20,7 @@ import { useFloorPlan } from './useFloorPlan.ts';
 
 type ConsoleProps = {
   central: boolean;
+  admin: boolean;
   evidence: EvidencePort;
   incidents: IncidentPort;
   review: ReviewPort;
@@ -29,7 +30,7 @@ type ConsoleProps = {
   onExpired: () => void;
 };
 
-export function ConsolePage({ evidence, incidents, review, attention, central, plans, cameras, onExpired }: ConsoleProps) {
+export function ConsolePage({ evidence, incidents, review, attention, central, admin, plans, cameras, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
   const load = useCallback(async () => central ? (await plans.floors(true)).filter(f => f.enabled && f.planId) : [], [central, plans]);
   const { data, loading, loadError, reload } = useRecords(load, onExpired);
@@ -118,7 +119,7 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
     {'type' in item && item.type === 'INCIDENT' &&
       <IncidentHistory key={'history-' + item.id} id={item.id} api={incidents} expire={onExpired} revision={intervention + ':' + historyRevision} />}
     {'type' in item && item.type === 'INCIDENT' &&
-      <EvidencePanel key={'evidence-' + item.id} api={evidence} source="incidents" id={item.id} expire={onExpired} />}
+      <EvidencePanel key={'evidence-' + item.id} api={evidence} source="incidents" id={item.id} expire={onExpired} canDelete={admin} />}
     {central && 'type' in item && item.type === 'ALERT' &&
       <Button onClick={() => openReview(item.id)}>Revisar alerta</Button>}
   </div>;
@@ -143,13 +144,13 @@ export function ConsolePage({ evidence, incidents, review, attention, central, p
         setReportId(id);
         requestAnimationFrame(() => document.getElementById('human-report')?.focus());
       }} />}
-      {central && reportId && <ReportPanel key={reportId} id={reportId} api={incidents} expire={onExpired}
+      {central && reportId && <ReportPanel key={reportId} id={reportId} api={incidents} expire={onExpired} canDelete={admin}
         close={() => select()} refresh={() => {
           if (closedId === reportId) setClosedId(undefined);
           feed.reload();
         }} />}
       {central && (reviewing
-        ? <ReviewPanel evidence={evidence} key={reviewing.revision} initial={reviewing.id} api={review} names={names}
+        ? <ReviewPanel evidence={evidence} canDelete={admin} key={reviewing.revision} initial={reviewing.id} api={review} names={names}
             expire={onExpired} refresh={feed.reload} close={() => setReviewing(undefined)} />
         : <Button variant="secondary" className="self-start" onClick={() => openReview()}>Revisión de alertas</Button>)}
       {!central && detail}

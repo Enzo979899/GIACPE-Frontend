@@ -17,6 +17,7 @@ export type Evidence = {
 export interface EvidencePort {
   list(source: Source, id: string, signal: AbortSignal): Promise<Evidence[]>;
   content(source: Source, id: string, evidenceId: string, signal: AbortSignal): Promise<Blob>;
+  delete(source: Source, id: string, evidenceId: string): Promise<void>;
 }
 
 export function unavailable(entry: Evidence) {
