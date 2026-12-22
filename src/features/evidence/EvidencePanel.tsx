@@ -4,7 +4,14 @@ import { Button } from '../../shared/ui/Button.tsx';
 import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { labels, unavailable, type Evidence, type EvidencePort, type Source } from './evidence.ts';
 
-type Props = { api: EvidencePort; source: Source; id: string; expire: () => void; canDelete?: boolean };
+type Props = {
+  api: EvidencePort;
+  source: Source;
+  id: string;
+  expire: () => void;
+  canDelete?: boolean;
+  onChanged?: () => void;
+};
 
 function useEvidence<T>(load: (signal: AbortSignal) => Promise<T>, expire: () => void) {
   const [data, setData] = useState<T>();
@@ -65,6 +72,7 @@ function Gallery(props: Props) {
       await api.delete(source, id, entry.id);
       select(undefined);
       list.reload();
+      props.onChanged?.();
     } catch (failure) {
       const status = failure instanceof HttpError ? failure.status : undefined;
       if (status === 401) expire();

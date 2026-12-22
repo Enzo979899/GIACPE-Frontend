@@ -118,7 +118,8 @@ function Review({ evidence, api, id, names, expire, refresh, archived, canDelete
         <p>{names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
         <AiReport report={a.aiReport} />
-        <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} canDelete={canDelete} />
+        <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} canDelete={canDelete}
+          onChanged={detail.reload} />
         <h4 className="border-t border-line pt-3">Evolución</h4>
         {!detail.data?.history.length && <p>Sin cambios registrados.</p>}
         <ol className="max-h-48 space-y-2 overflow-auto text-sm">
