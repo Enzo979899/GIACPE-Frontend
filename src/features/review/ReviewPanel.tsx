@@ -28,31 +28,36 @@ export function ReviewPanel(props: Props) {
       className="space-y-4 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg">Revisión de alertas</h2>
-        <Button variant="secondary" onClick={props.close}>Cerrar revisión</Button>
+        <button className="console-back" onClick={props.close}>← {props.initial ? 'Volver al detalle' : 'Volver al listado'}</button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {[false, true].map(value => <Button key={String(value)} aria-pressed={archived === value}
-          variant={archived === value ? 'primary' : 'secondary'} onClick={() => setArchived(value)}>
-          {value ? 'Archivadas' : 'Pendientes'}
-        </Button>)}
-      </div>
-      <Queue key={String(archived)} {...props} archived={archived} />
+      {props.initial ? <Review key={props.initial} {...props} id={props.initial} archived={false} /> : <>
+        <div className="flex flex-wrap gap-2">
+          {[false, true].map(value => <Button key={String(value)} aria-pressed={archived === value}
+            variant={archived === value ? 'primary' : 'secondary'} onClick={() => setArchived(value)}>
+            {value ? 'Archivadas' : 'Pendientes'}
+          </Button>)}
+        </div>
+        <Queue key={String(archived)} {...props} archived={archived} />
+      </>}
     </section>
   );
 }
 
 function Queue(props: Props & { archived: boolean }) {
   const { api, archived, expire, names } = props;
-  const [id, select] = useState(archived ? undefined : props.initial);
+  const [id, select] = useState<string>();
   const load = useCallback(() => api.list(archived), [api, archived]);
   const list = useRecords(load, expire);
   return (
-    <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[2fr_3fr]">
       <div className="max-h-96 space-y-2 overflow-auto">
         {list.loading ? <p role="status">Cargando alertas…</p> : list.loadError ?
           <Retry reload={list.reload} /> : list.data?.length === 0 ?
           <p>No hay alertas {archived ? 'archivadas' : 'pendientes'}.</p> :
-          list.data?.map(a => <button key={a.id} aria-pressed={id === a.id} onClick={() => select(a.id)}
+          list.data?.map(a => <button key={a.id} aria-pressed={id === a.id} onClick={() => {
+            select(a.id);
+            requestAnimationFrame(() => document.getElementById('review-detail')?.focus());
+          }}
             className="block w-full cursor-pointer rounded-md border border-line p-3 text-left hover:bg-ink aria-pressed:border-mint aria-pressed:bg-selected">
             <strong>{a.detectionType}</strong> · <span className={tones[a.maxPriority]}>{priorities[a.maxPriority]}</span>
             <span className="block text-sm">{names.cameras[a.cameraId] ?? a.cameraId} · {statuses[a.status]}</span>
@@ -103,7 +108,7 @@ function Review({ evidence, api, id, names, expire, refresh, archived, canDelete
   }
 
   return (
-    <article className="space-y-3 rounded-md bg-ink p-4">
+    <article id="review-detail" tabIndex={-1} className="min-w-0 space-y-3 rounded-md bg-ink p-4">
       {notice && <p role="status" className="text-mint">{notice}</p>}
       {error && <p role="alert" className="text-danger">{error}</p>}
       {incident && <details>
@@ -114,20 +119,22 @@ function Review({ evidence, api, id, names, expire, refresh, archived, canDelete
       {detail.loading ? <p role="status">Consultando alerta…</p> : detail.loadError || !a ?
         <Retry reload={detail.reload} /> : <>
         <h3>{a.detectionType} · {statuses[a.status]}</h3>
-        <p className="text-sm text-muted">{a.id} · {date(a.detectedAt)}</p>
+        <details className="text-sm text-muted"><summary>Alerta · {a.id.slice(0, 8)} · {date(a.detectedAt)}</summary>{a.id}</details>
         <p>{names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
-        <AiReport report={a.aiReport} />
+        <AiReport report={a.aiReport} collapsible />
         <EvidencePanel api={evidence} source="alerts" id={id} expire={expire} canDelete={canDelete}
           onChanged={detail.reload} />
-        <h4 className="border-t border-line pt-3">Evolución</h4>
-        {!detail.data?.history.length && <p>Sin cambios registrados.</p>}
-        <ol className="max-h-48 space-y-2 overflow-auto text-sm">
-          {detail.data?.history.map((event, index) => <li key={index}>
-            <span className="text-muted">{date(event.occurredAt)}</span> · {event.description}
-          </li>)}
-        </ol>
-        {!archived && !notice && a.status === 'PENDING' && <fieldset disabled={busy} className="space-y-3">
+        <details className="border-t border-line pt-3">
+          <summary>Evolución ({detail.data?.history.length})</summary>
+          {!detail.data?.history.length && <p>Sin cambios registrados.</p>}
+          <ol className="max-h-48 space-y-2 overflow-auto text-sm">
+            {detail.data?.history.map((event, index) => <li key={index}>
+              <span className="text-muted">{date(event.occurredAt)}</span> · {event.description}
+            </li>)}
+          </ol>
+        </details>
+        {!archived && !notice && a.status === 'PENDING' && <fieldset disabled={busy} className="min-w-0 space-y-3">
           <label className="block">Justificación {a.evidenceAvailable ? '(opcional)' : '(obligatoria sin evidencias)'}
             <textarea required={!a.evidenceAvailable} value={reason} onChange={event => setReason(event.target.value)}
               className="mt-1 block w-full rounded-md border border-line bg-surface p-2" />

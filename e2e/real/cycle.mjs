@@ -66,7 +66,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   console.log('Cuentas activadas');
   const navigate = (page, name) => page.getByRole('link', { name, exact: true }).click();
   async function navigatePlans(section) {
-    await navigate(admin, 'Planos');
+    await navigate(admin, 'Recinto');
     if (section) {
       await navigate(admin.getByRole('navigation', { name: 'Gestión de planos' }), section);
     }
@@ -93,17 +93,18 @@ export async function runCycle(browser, password, token, clip, restart) {
   const annexPlan = admin.getByRole('listitem').filter({ hasText: 'Mapa anexo' });
   await expect(annexPlan).toContainText('Publicado');
   await manager.goto('/');
-  await click(manager, 'Anexo');
+  await manager.getByLabel('Plantas activas').selectOption(annex.id);
   await expect(manager.getByAltText('Mapa anexo')).toBeVisible();
-  await navigate(manager, 'Asignación de efectivos a plantas');
-  await manager.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(first.id);
+  await navigate(manager, 'Efectivos');
+  await manager.getByRole('button', { name: /^ana /i }).click();
   await expect(manager.getByText('Asignación actual: Baja')).toBeVisible();
   await manager.getByLabel('Nueva planta').selectOption(annex.id);
   await click(manager, 'Cambiar planta');
   await expect(manager.getByText('Asignación actual: Anexo')).toBeVisible();
-  await click(annexPlan, 'Desactivar plano');
-  await click(annexPlan, 'Activar plano');
-  await click(annexPlan, 'Desactivar plano');
+  await annexPlan.getByRole('button').click();
+  await click(admin, 'Desactivar plano');
+  await click(admin, 'Activar plano');
+  await click(admin, 'Desactivar plano');
   await archiveRow('plano Mapa anexo', 'Plano archivado.');
   await navigatePlans('Plantas');
   async function deleteAnnex(expected) {
@@ -115,23 +116,25 @@ export async function runCycle(browser, password, token, clip, restart) {
   await click(manager, 'Retirar planta');
   await expect(manager.getByText('Asignación actual: Sin planta')).toBeVisible();
   await deleteAnnex('Planta eliminada.');
-  await navigate(admin, 'Asignación de efectivos a plantas');
-  await admin.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(first.id);
+  await navigate(admin, 'Efectivos');
+  await admin.getByRole('button', { name: /^ana /i }).click();
   await admin.getByLabel('Nueva planta').selectOption(floor.id);
   await click(admin, 'Asignar planta');
   await expect(admin.getByText('Asignación actual: Baja')).toBeVisible();
   assert.equal((await get('/users/field-officers')).find(o => o.id === first.id).floorId, floor.id);
   await navigatePlans();
-  const mainPlan = admin.getByRole('listitem').filter({ has: admin.getByText('Plano', { exact: true }) });
-  await click(mainPlan, 'Editar posiciones');
+  await admin.getByRole('listitem').filter({ has: admin.getByText('Plano', { exact: true }) }).getByRole('button').click();
+  await click(admin, 'Editar posiciones');
   await admin.getByLabel('Referencia técnica').fill('CAM-B');
   await click(admin, 'Crear cámara');
   await click(admin, 'Desactivar cámara CAM-B');
   await click(admin, 'Activar cámara CAM-B');
   await navigatePlans('Cámaras');
+  await admin.getByRole('listitem').getByRole('button', { name: /^CAM-B / }).click();
   await archiveRow('cámara CAM-B', 'Cámara archivada.');
   await post('/users/preauthorizations', { name: 'Temporal', email: 'temp@example.test', role: 'FIELD_OFFICER' });
   await navigate(admin, 'Usuarios');
+  await admin.getByRole('listitem').getByRole('button', { name: /temp@example.test/ }).click();
   await archiveRow('usuario temp@example.test', 'Usuario archivado.');
   assert.ok(!(await get('/users')).some(u => u.email === 'temp@example.test'));
   assert.ok(!(await get('/cameras')).some(c => c.technicalReference === 'CAM-B'));
@@ -146,7 +149,7 @@ export async function runCycle(browser, password, token, clip, restart) {
 
   async function send(path, data) {
     const response = await admin.request.post('/api/' + path, { headers: { Authorization: 'Bearer ' + token }, data });
-    assert.ok(response.ok(), path + ' ' + response.status());
+    if (!response.ok()) assert.fail(path + ' ' + response.status() + ': ' + (await response.json()).detail);
     if (response.status() === 201 && path === 'detection-events') return response.json();
   }
   async function detect(capture = false) {
@@ -156,10 +159,12 @@ export async function runCycle(browser, password, token, clip, restart) {
       eventId: randomUUID(), situationId, kind, sequence: ++sequence, cameraId,
       detectionType: 'SMOKE', priority: 'HIGH', detectedAt: new Date().toISOString(), ...extra,
     });
-    const { alertId, eventId } = await event('INICIO', capture ? {
-      initialCapture: { mediaType: 'image/png', contentBase64: png.toString('base64') },
-    } : {});
-    return { alertId, eventId, event, end: () => event('FIN_SEGUIMIENTO', { endReason: 'ABSENCE' }) };
+    const detectedAt = new Date().toISOString();
+    const { alertId, eventId } = await event('INICIO', {
+      detectedAt,
+      ...(capture && { initialCapture: { mediaType: 'image/png', contentBase64: png.toString('base64') } }),
+    });
+    return { alertId, eventId, detectedAt, event, end: () => event('FIN_SEGUIMIENTO', { endReason: 'ABSENCE' }) };
   }
   const smoke = await detect(true);
   assert.ok(smoke.alertId);
@@ -241,7 +246,8 @@ export async function runCycle(browser, password, token, clip, restart) {
   await assign(first);
   await submit(first.page);
   await navigate(admin, 'Usuarios');
-  const account = admin.getByRole('listitem').filter({ hasText: 'ana@example.test' });
+  await admin.getByRole('listitem').getByRole('button', { name: /ana@example.test/ }).click();
+  const account = admin.getByRole('region', { name: 'Detalle de usuario' });
   await account.getByLabel('Cuenta habilitada').uncheck();
   await click(account, 'Guardar cambios');
   await click(account, 'Confirmar desactivación');
@@ -275,6 +281,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   await expect(manager.getByText('Patio verificado')).toBeVisible();
   console.log('Rechazo, nueva solicitud, aprobación e informe');
   await admin.goto('/archivo');
+  await click(admin, 'Filtros');
   await admin.getByLabel('Tipo de caso').selectOption('INCIDENT');
   await admin.getByLabel('Tipo de detección').fill('SMOKE');
   await admin.getByLabel('Estado', { exact: true }).selectOption('RESOLVED');
@@ -298,7 +305,8 @@ export async function runCycle(browser, password, token, clip, restart) {
   }
   console.log('Archivo, fechas y permisos');
   const loss = await detect();
-  const detectedAt = new Date().toISOString();
+  // Recovered events must predate the server-side interruption, even on a fast local run.
+  const { detectedAt } = loss;
   await send('detection-communication/failures', { failureId: randomUUID(), cause: 'Prueba de desconexión' });
   await send('detection-communication/heartbeat');
   await loss.event('ACTUALIZACION', { recovered: true, detectedAt });
@@ -317,6 +325,7 @@ export async function runCycle(browser, password, token, clip, restart) {
   await expect(review.getByText('Alerta descartada.')).toBeVisible();
   assert.equal((await get(lossPath)).alert.status, 'DISCARDED');
   await admin.reload();
+  await click(admin, 'Filtros');
   await admin.getByLabel('Tipo de caso').selectOption('ALERT');
   await click(admin, 'Aplicar filtros');
   await admin.getByRole('button', { name: /Revisar antes de archivar/ }).click();

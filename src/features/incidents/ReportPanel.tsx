@@ -43,18 +43,21 @@ export function ReportPanel({ id, api, expire, refresh, close, canDelete = false
     className="space-y-3 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2>Informe humano</h2>
-      <Button variant="secondary" disabled={record.busy} onClick={close}>Cerrar informe</Button>
+      <button className="console-back" disabled={record.busy} onClick={close}>← Volver a informes</button>
     </div>
-    <p>Incidencia · {id}</p>
+    <details className="text-sm"><summary>Incidencia · {id.slice(0, 8)}</summary>
+      <p>Incidencia: {id}</p>
+      {report && <p>Alerta: {report.alertId}</p>}
+    </details>
     {record.loading ? <p role="status">Cargando informe…</p> : record.loadError || !report ? <>
       <p role="alert">No se pudo consultar el informe. Comprueba el ID, la resolución y los permisos.</p>
       <Button onClick={record.reload}>Reintentar consulta</Button>
     </> : <>
-      <p>Resuelta · Alerta de origen · {report.alertId}</p>
+      <p>Incidencia resuelta</p>
       {record.notice && <p role="status" className="text-mint">{record.notice}</p>}
       {record.error && <p role="alert" className="text-danger">{record.error}</p>}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <AiReport report={report.aiReport} />
+        <AiReport report={report.aiReport} collapsible />
         {canDelete && report.aiReport && <ArchiveButton action="delete" label="informe automático"
           disabled={record.busy} onConfirm={() => void removeAutomatic()} />}
       </div>

@@ -62,3 +62,40 @@ test('expired inbox session returns to login', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
 });
+
+test('opens only authorized active cases without marking the notification read', async ({ page }) => {
+  const target = { type: 'INCIDENT', id: 'case0001', scope: 'ACTIVE' };
+  await page.route(inbox, route => route.fulfill({ json: [
+    { ...notice, readStatus: 'PENDING', target },
+    { ...notice, id: 'two', readStatus: 'READ', target: { ...target, type: 'ALERT' } },
+    { ...notice, id: 'three', readStatus: 'READ', target: { ...target, scope: 'OTHER' } },
+  ] }));
+  await page.route('**/api/dashboard/active-attention', route => route.fulfill({ json: [
+    { id: target.id, type: 'INCIDENT', status: 'OPEN', cameraId: 'C1', maxPriority: 'HIGH', detectedAt: notice.occurredAt },
+  ] }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /Notificaciones 1/ }).click();
+  await page.getByRole('link', { name: 'Abrir caso' }).click();
+  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
+  await expect(page.getByRole('button', { name: /Notificaciones 1/ })).toBeVisible();
+});
+
+test('opens archived targets through the authorized list and rejects stale links', async ({ page }) => {
+  const target = { type: 'INCIDENT', id: 'past', scope: 'ARCHIVED' };
+  await page.route(inbox, route => route.fulfill({ json: [{ ...notice, readStatus: 'READ', target }] }));
+  let allowed = true;
+  await page.route('**/api/cases/archived?type=INCIDENT', route => route.fulfill({ json: allowed ? [{
+    id: 'past', type: 'INCIDENT', status: 'RESOLVED', detectionType: 'SMOKE',
+    detectedAt: notice.occurredAt, archivedAt: notice.occurredAt, maxPriority: 'HIGH',
+  }] : [] }));
+  await page.route('**/api/incidents/past/history', route => route.fulfill({ json: {
+    archivedAt: notice.occurredAt, alertId: 'a', incidentId: 'past', entries: [],
+  } }), { times: 1 });
+  await page.goto('/');
+  for (const ready of [true, false]) {
+    allowed = ready;
+    await page.getByRole('button', { name: /Notificaciones/ }).click();
+    await page.getByRole('link', { name: 'Ver en archivo' }).click();
+    await expect(page.getByText(ready ? /Archivado el/ : /no está disponible en tu archivo/)).toBeVisible();
+  }
+});

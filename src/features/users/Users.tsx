@@ -1,7 +1,7 @@
 import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { Button } from '../../shared/ui/Button.tsx';
 import { Field } from '../../shared/ui/Field.tsx';
-import { Panel } from '../../shared/ui/Panel.tsx';
+import { EmptyState, FilterBar, MasterDetail, StatusBadge, SummaryFilters, WorkspaceHeader } from '../../shared/ui/Workspace.tsx';
 import { useEffect, useRef, useState } from 'react';
 
 import type { FormEvent } from 'react';
@@ -9,7 +9,12 @@ import { HttpError, conflictMessage } from '../../shared/errors.ts';
 import { roles } from './users.ts';
 import type { Access, Invitation as InvitationData, User, UsersPort } from './users.ts';
 
-type UserRowProps = {
+const roleNames = { FIELD_OFFICER: 'Efectivo de campo', MANAGER: 'Gestor', GLOBAL_ADMIN: 'Administrador global' };
+function accountState(user: User) {
+  return user.activationStatus === 'PENDING' ? 'Pendiente de activación' : user.enabled ? 'Habilitada' : 'Deshabilitada';
+}
+
+type UserDetailProps = {
   user: User;
   ownAccount: boolean;
   busy: boolean;
@@ -25,16 +30,16 @@ function RoleSelect({ defaultValue = '', placeholder = false }) {
     <Field label="Rol">
       <select name="role" defaultValue={defaultValue} required>
         {placeholder && <option value="">Selecciona un rol</option>}
-        {roles.map((role) => <option key={role}>{role}</option>)}
+        {roles.map((role) => <option key={role} value={role}>{roleNames[role]}</option>)}
       </select>
     </Field>
   );
 }
 
-function UserRow({ user, ownAccount, busy, onArchive, onChangeAccess, onSelectPending }: UserRowProps) {
+function UserDetail({ user, ownAccount, busy, onArchive, onChangeAccess, onSelectPending }: UserDetailProps) {
   const [deactivation, setDeactivation] = useState<Access>();
   const pending = user.activationStatus === 'PENDING';
-  const state = pending ? 'Pendiente de activación' : (user.enabled ? 'Habilitada' : 'Deshabilitada');
+  const state = accountState(user);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,18 +52,20 @@ function UserRow({ user, ownAccount, busy, onArchive, onChangeAccess, onSelectPe
   }
 
   return (
-    <li className="user">
-      <h3>{user.name}</h3>
-      <p>{user.email}</p>
-      <p>{[user.role, state, ownAccount && 'Tu cuenta'].filter(Boolean).join(' · ')}</p>
+    <section aria-label="Detalle de usuario" className="space-y-4">
+      <div>
+        <h3 className="text-xl">{user.name}</h3>
+        <p>{user.email}</p>
+        <p className="text-sm text-muted">{[roleNames[user.role], state, ownAccount && 'Tu cuenta'].filter(Boolean).join(' · ')}</p>
+      </div>
       {pending && (
         <Button variant="secondary" disabled={busy} onClick={() => onSelectPending(user.id)}>
-          Seleccionar para renovar invitación
+          Renovar invitación
         </Button>
       )}
       {!pending && !ownAccount && (deactivation ? (
         <div className="space-y-2">
-          <p>¿Desactivar la cuenta de {user.email} con el rol {deactivation.role}?</p>
+          <p>¿Desactivar la cuenta de {user.email} con el rol {roleNames[deactivation.role]}?</p>
           <p>Perderá el acceso. Sus intervenciones pueden quedar sin responsable y sus solicitudes pendientes pueden cancelarse.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" disabled={busy} onClick={() => {
@@ -69,7 +76,7 @@ function UserRow({ user, ownAccount, busy, onArchive, onChangeAccess, onSelectPe
           </div>
         </div>
       ) : (
-        <form onSubmit={submit}>
+        <form className="max-w-md" onSubmit={submit}>
           <RoleSelect defaultValue={user.role} />
           <label className="checkbox">
             <input name="enabled" type="checkbox" defaultChecked={user.enabled} /> Cuenta habilitada
@@ -80,7 +87,7 @@ function UserRow({ user, ownAccount, busy, onArchive, onChangeAccess, onSelectPe
       {!ownAccount && <div className="facility-actions">
         <ArchiveButton label={'usuario ' + user.email} disabled={busy} onConfirm={onArchive} />
       </div>}
-    </li>
+    </section>
   );
 }
 
@@ -103,7 +110,7 @@ function Invitation({ invitation }: { invitation: InvitationData }) {
   }
 
   return (
-    <section>
+    <section className="space-y-3 rounded-lg border border-line bg-surface p-5">
       <h2>Invitación de activación</h2>
       <p>Caduca el {new Date(invitation.expiresAt).toLocaleString('es-ES')}.</p>
       <Field label="Enlace">
@@ -125,7 +132,14 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   const [renewId, setRenewId] = useState('');
   const [query, setQuery] = useState('');
   const [enrolling, setEnrolling] = useState(false);
-  const visible = listing.users?.filter(user => user.name.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')));
+  const [role, setRole] = useState('');
+  const [status, setStatus] = useState('');
+  const [selected, select] = useState('');
+  const users = listing.users ?? [];
+  const matching = users.filter(user => (!role || role === user.role) &&
+    (user.name + ' ' + user.email).toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')));
+  const visible = matching.filter(user => !status || accountState(user) === status);
+  const current = visible.find(user => user.id === selected) ?? visible[0];
   const renewInput = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
@@ -215,50 +229,77 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   }
 
   return (
-    <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2>Usuarios</h2>
-        <div className="facility-actions">
-          <Button disabled={busy} onClick={() => {
-            setEnrolling(!enrolling);
-            setRenewId('');
-            setInvitation(null);
-            setFeedback('');
-          }}>{enrolling ? 'Ver usuarios' : 'Preautorizar o renovar'}</Button>
-          {!enrolling && <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>}
-        </div>
-      </div>
-      <p role="status">{feedback}</p>
+    <div className="space-y-4">
+      <WorkspaceHeader title="Usuarios">
+        {!enrolling && <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>}
+        <Button disabled={busy} onClick={() => {
+          setEnrolling(!enrolling);
+          setRenewId('');
+          setInvitation(null);
+          setFeedback('');
+        }}>{enrolling ? 'Ver usuarios' : 'Invitar usuario'}</Button>
+      </WorkspaceHeader>
+      {feedback && <p role="status">{feedback}</p>}
       {listing.loading && <p role="status">Cargando usuarios…</p>}
       {listing.error && <p role="alert">No se pudo cargar la lista de usuarios.</p>}
-      {!enrolling && <>
-        <Field label="Buscar por nombre">
-          <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
-        </Field>
-        {visible?.length === 0 && !!listing.users?.length && <p>Sin coincidencias.</p>}
-        {listing.users?.length === 0 && <p>No hay usuarios.</p>}
-        {visible && visible.length > 0 && (
-          <ul className="user-list">
-            {visible.map((user) => (
-              <UserRow key={user.id + user.role + user.enabled} user={user} ownAccount={user.email.toLowerCase() === email.toLowerCase()}
-                busy={busy} onArchive={() => run(async () => {
-                  await api.archive(user.id);
-                  setFeedback('Usuario archivado.');
-                  await reload();
-                }, { 409: 'Comprueba el estado de la cuenta. Debe quedar al menos un administrador global activo.' })}
-                onChangeAccess={changeAccess} onSelectPending={(id) => {
-                  setRenewId(id);
-                  setEnrolling(true);
-                  requestAnimationFrame(() => renewInput.current?.focus());
-                }} />
-            ))}
-          </ul>
-        )}
+      {!enrolling && listing.users && <>
+        <div className={current?.id === selected ? 'hidden md:block' : ''}>
+          <FilterBar>
+            <Field label="Buscar por nombre o correo">
+              <input type="search" value={query} disabled={busy} onChange={event => { setQuery(event.target.value); select(''); }} />
+            </Field>
+            <Field label="Filtrar por rol">
+              <select value={role} disabled={busy} onChange={event => { setRole(event.target.value); select(''); }}>
+                <option value="">Todos los roles</option>
+                {roles.map(item => <option key={item} value={item}>{roleNames[item]}</option>)}
+              </select>
+            </Field>
+            <SummaryFilters label="Estado de cuenta" value={status} disabled={busy}
+              onChange={value => { setStatus(value); select(''); }} options={[
+                { id: '', label: 'Todas', count: matching.length },
+                ...['Habilitada', 'Pendiente de activación', 'Deshabilitada'].map((state, index) => ({
+                  id: state, label: ['Habilitadas', 'Pendientes', 'Deshabilitadas'][index],
+                  count: matching.filter(user => accountState(user) === state).length,
+                })),
+              ]} />
+          </FilterBar>
+        </div>
+        <MasterDetail back="Volver a usuarios" close={() => select('')} busy={busy}
+          active={current?.id === selected ? selected : undefined} placeholder="Selecciona una cuenta para consultar sus permisos."
+          list={<>
+            <h3>Cuentas · {visible.length}</h3>
+            {!visible.length && <EmptyState>{users.length ? 'Sin coincidencias.' : 'No hay usuarios.'}</EmptyState>}
+            <ul>{visible.map(user => <li key={user.id}>
+              <button className="directory-row" data-row={user.id} aria-pressed={user.id === current?.id}
+                disabled={busy} onClick={() => { select(user.id); setFeedback(''); }}>
+                <span><strong>{user.name}</strong><small>{user.email}</small><small>{roleNames[user.role]}</small></span>
+                <StatusBadge tone={user.activationStatus === 'PENDING' ? 'warning' : user.enabled ? 'positive' : 'neutral'}>
+                  {accountState(user)}
+                </StatusBadge>
+              </button>
+            </li>)}</ul>
+          </>}>
+          {current && <UserDetail key={current.id + current.role + current.enabled} user={current}
+            ownAccount={current.email.toLowerCase() === email.toLowerCase()}
+            busy={busy} onArchive={() => run(async () => {
+              await api.archive(current.id);
+              setFeedback('Usuario archivado.');
+              select('');
+              await reload();
+            }, { 409: 'Comprueba el estado de la cuenta. Debe quedar al menos un administrador global activo.' })}
+            onChangeAccess={changeAccess} onSelectPending={id => {
+              setRenewId(id);
+              setEnrolling(true);
+              setInvitation(null);
+              setFeedback('');
+              requestAnimationFrame(() => renewInput.current?.focus());
+            }} />}
+        </MasterDetail>
       </>}
-      {enrolling && <div className="grid gap-6 lg:grid-cols-2">
+      {enrolling && <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 lg:grid-cols-2">
         <div className="space-y-4">
           <h3>Preautorizar usuario</h3>
-          <form className="compact-form" onSubmit={preauthorize}>
+          <form onSubmit={preauthorize}>
             <Field label="Nombre">
               <input name="name" maxLength={150} required />
             </Field>
@@ -271,9 +312,9 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
         </div>
         <div className="space-y-4">
           <h3>Renovar invitación</h3>
-          <form className="compact-form" onSubmit={renew}>
+          <form onSubmit={renew}>
             <Field label="Usuario">
-              <select ref={renewInput} value={renewId} onChange={event => setRenewId(event.target.value)} required>
+              <select ref={renewInput} value={renewId} onChange={event => { setRenewId(event.target.value); setInvitation(null); setFeedback(''); }} required>
                 <option value="">Selecciona un usuario</option>
                 {listing.users?.filter(user => user.activationStatus !== 'ACTIVATED').map(user =>
                   <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
@@ -284,6 +325,6 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
         </div>
       </div>}
       {invitation && <Invitation key={invitation.activationUrl} invitation={invitation} />}
-    </Panel>
+    </div>
   );
 }

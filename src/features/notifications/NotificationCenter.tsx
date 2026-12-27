@@ -1,10 +1,12 @@
+import { Link } from 'react-router';
+import { isCaseTarget } from './notifications.ts';
 import { useCallback, useRef, useState } from 'react';
 import { HttpError } from '../../shared/errors.ts';
 import { Button } from '../../shared/ui/Button.tsx';
 import { usePolling, type Load, type Snapshot } from '../../shared/usePolling.ts';
 import type { Notice, NotificationPort } from './notifications.ts';
 
-export function NotificationCenter({ api, expire }: { api: NotificationPort; expire: () => void }) {
+export function NotificationCenter({ api, expire, central }: { central: boolean; api: NotificationPort; expire: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [inbox, setInbox] = useState<Snapshot<Notice[]>>({});
   const [saving, setSaving] = useState<string>();
@@ -32,9 +34,12 @@ export function NotificationCenter({ api, expire }: { api: NotificationPort; exp
   }
 
   return <>
-    <Button variant="secondary" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-      Notificaciones{' '}
-      {pending !== undefined && <span className="ml-2 rounded-full bg-mint px-2 py-0.5 text-ink">
+    <Button variant="secondary" className="flex items-center gap-2 whitespace-nowrap max-md:px-2" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current md:hidden" strokeWidth="2">
+        <path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3z M9 20q3 3 6 0" />
+      </svg>
+      <span className="max-md:sr-only">Notificaciones</span>{' '}
+      {pending !== undefined && <span className="rounded-full bg-mint px-2 py-0.5 text-ink">
         {pending}<span className="sr-only"> {pending === 1 ? 'pendiente' : 'pendientes'}</span>
       </span>}
       {inbox.error && <span className="ml-2 text-danger" title={inbox.error}>!</span>}
@@ -61,6 +66,12 @@ export function NotificationCenter({ api, expire }: { api: NotificationPort; exp
               <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString('es-ES')}</time>
             </div>
             <p>{item.description}</p>
+            {isCaseTarget(item.target) && (central || item.target.type === 'INCIDENT') &&
+              <Link className="mr-3 inline-flex min-h-11 items-center font-medium text-mint hover:underline"
+                state={{ target: item.target }} to={item.target.scope === 'ACTIVE' ? '/' : '/archivo'}
+                onClick={() => dialog.current?.close()}>
+                {item.target.scope === 'ACTIVE' ? 'Abrir caso' : 'Ver en archivo'}
+              </Link>}
             {unread && <Button disabled={!!saving} onClick={() => markRead(item.id)}>
               {saving === item.id ? 'Guardando…' : 'Marcar como leída'}
             </Button>}

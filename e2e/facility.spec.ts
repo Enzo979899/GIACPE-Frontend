@@ -70,6 +70,7 @@ test('admin creates a camera in a plan, changes its status and archives it from 
     return r.fulfill({ status: 204 });
   });
   await page.goto('/planos');
+  await page.getByRole('button', { name: /Principal.*Sin asignar/ }).click();
   await page.getByRole('button', { name: 'Editar posiciones' }).click();
   await page.getByLabel('Referencia técnica').fill('CAM-01');
   await expect(page.getByLabel('Zona')).toHaveCount(0);

@@ -103,10 +103,12 @@ function Requests({ id, api, central, inProgress, expire, refresh }: Props) {
   </>;
 }
 
-export function ResolutionPanel({ revision, ...props }: Props & { revision: string | number }) {
-  const [open, toggle] = useState(false);
-  return <section aria-label="Resolución" className="mt-3 space-y-3 rounded-md border border-line bg-ink p-3 text-sm wrap-anywhere">
-    <Button variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>Resolución de incidencia</Button>
+export function ResolutionPanel({ revision, open, toggle, ...props }: Props & {
+  revision: string; open: boolean; toggle: (open: boolean) => void;
+}) {
+  return <section aria-label="Resolución" className="space-y-3 text-sm wrap-anywhere">
+    <Button id="resolve" variant={props.central ? 'secondary' : 'primary'} aria-expanded={open}
+      onClick={() => toggle(!open)}>Resolución de incidencia</Button>
     {open && <Requests key={revision} {...props} />}
   </section>;
 }

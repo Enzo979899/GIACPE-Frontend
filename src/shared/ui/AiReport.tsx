@@ -1,4 +1,8 @@
-export function AiReport({ report }: { report?: string | null }) {
+export function AiReport({ report, collapsible }: { report?: string | null; collapsible?: boolean }) {
+  if (collapsible) return report ? <details className="min-w-0 text-sm">
+    <summary>Informe automático de IA</summary>
+    <p className="mt-2 whitespace-pre-wrap">{report}</p>
+  </details> : null;
   return <section aria-label="Informe automático de IA" className="space-y-2 rounded-md border border-line bg-ink p-3">
     <h4>Informe automático de IA</h4>
     {report ? <p className="whitespace-pre-wrap">{report}</p>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { HttpError, conflictMessage } from './errors.ts';
 
 export function useRecords<T>(load: () => Promise<T>, onExpired: () => void) {
@@ -24,11 +24,11 @@ export function useRecords<T>(load: () => Promise<T>, onExpired: () => void) {
     return () => { current = false; };
   }, [load, onExpired, revision]);
 
-  function reload() {
+  const reload = useCallback(() => {
     setLoading(true);
     setLoadError(false);
     setRevision((value) => value + 1);
-  }
+  }, []);
 
   async function save<TValue>(
     action: () => Promise<TValue>,

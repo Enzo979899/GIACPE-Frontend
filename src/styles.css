@@ -45,10 +45,6 @@
   .main-nav {
     @apply flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface p-2 text-sm font-semibold;
   }
-  .session-controls {
-    @apply grid max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-4;
-  }
-  .session-controls > button { @apply px-2 sm:px-4; }
   .workspace { @apply mx-auto max-w-7xl; }
   @media (min-width: 48rem) {
     .workspace .facility-list > li:has(> .facility-actions) {
@@ -63,16 +59,9 @@
   .workspace .compact-form > p { @apply w-full; }
   .workspace label > :is(input:not([type="checkbox"]), select) { @apply max-w-sm; }
   .workspace form > button { @apply justify-self-end; }
-  .workspace .user > form { @apply items-end lg:grid-cols-[1fr_auto_auto]; }
-  .workspace .user > button { @apply ms-auto block; }
   .workspace fieldset > div { @apply min-w-0; }
-  @media (max-width: 34rem) {
-    .session-controls { @apply w-full grid-cols-2; }
-    .session-controls > div { @apply col-span-full row-start-1; }
-    .session-controls > button:last-of-type { @apply justify-self-end; }
-  }
-  .facility-list, .user-list { @apply space-y-3; }
-  .facility-list li, .user {
+  .facility-list { @apply space-y-3; }
+  .facility-list li {
     @apply space-y-2 rounded-md border border-line bg-ink/50 p-4 wrap-anywhere;
   }
   .checkbox { @apply flex items-center gap-2; }
@@ -83,4 +72,32 @@
   background-image: linear-gradient(#38516640 1px, transparent 1px),
     linear-gradient(90deg, #38516640 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+@layer components {
+  .console-mode {
+    @apply flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-surface px-2 py-2 text-sm font-medium hover:border-mint aria-pressed:border-mint aria-pressed:bg-selected sm:flex-none sm:px-3;
+  }
+  .console-mode b { @apply tabular-nums; }
+  .console-back { @apply min-h-9 cursor-pointer text-sm font-medium text-mint hover:underline; }
+}
+
+@layer components {
+  .directory { @apply min-w-0 rounded-lg border border-line bg-surface; }
+  .directory h3 { @apply border-b border-line px-4 py-3 text-base; }
+  .directory li + li { @apply border-t border-line; }
+  .directory-row {
+    @apply flex min-h-14 w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-sm
+      enabled:cursor-pointer hover:bg-ink/50 aria-pressed:bg-selected aria-pressed:shadow-[inset_3px_0_var(--color-mint)]
+      focus-visible:-outline-offset-3 disabled:opacity-60;
+  }
+  .directory-row strong { @apply block text-base font-semibold; }
+  .directory-row small { @apply block text-sm text-muted; }
+  .directory-row[aria-pressed=true] small { @apply text-content; }
+  @media (min-width: 48rem) {
+    .directory { @apply sticky top-3 max-h-[calc(100dvh-2rem)] overflow-y-auto; }
+  }
+  @media (pointer: coarse) {
+    .console-mode, .console-back, .ui-button { @apply min-h-11; }
+  }
 }

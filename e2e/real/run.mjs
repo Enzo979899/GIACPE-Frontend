@@ -50,6 +50,9 @@ async function start(cameraId) {
   await stop();
   const port = docker('port', db, '5432/tcp').split(':').at(-1);
   const config = cameraId ? {
+    // The recovery scenario needs communication tracking, disabled by default in Spring.
+    'giacpe.detection-communication.enabled': true,
+    'giacpe.detection-communication.timeout': '2m',
     ['giacpe.detection-ingestion.camera-token-hashes.' + cameraId]: createHash('sha256').update(token).digest('hex'),
   } : { 'giacpe.bootstrap-admin.enabled': true };
   spring = spawn('java', ['-jar', jar], {
@@ -104,4 +107,3 @@ try {
   if (db) docker('stop', '-t', '3', db);
   await rm(directory, { recursive: true, force: true });
 }
-
