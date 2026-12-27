@@ -35,6 +35,8 @@ test('filters preserve global counts and reports open without a floor plan', asy
   await expect(panel.getByRole('listitem').first()).toContainText('alert001');
   await page.getByRole('button', { name: /Prioridad alta/ }).click();
   await expect(panel.getByRole('listitem')).toHaveCount(1);
+  await expect(panel.getByLabel('Tipo')).toBeHidden();
+  await panel.getByText('Filtros', { exact: true }).click();
   await panel.getByLabel('Tipo').selectOption('INCIDENT');
   await expect(panel.getByText(/Sin resultados/)).toBeVisible();
   await expect(panel.getByLabel('Estado').getByText('Pendiente')).toHaveCount(0);
@@ -44,7 +46,13 @@ test('filters preserve global counts and reports open without a floor plan', asy
   await expect(panel.getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: /Informes pendientes/ }).click();
   await panel.getByRole('button', { name: /Informe ·/ }).click();
-  await expect(page.getByLabel('Detalle operativo')).toContainText('Alerta: alert001');
+  await page.locator('#human-report').getByText('Incidencia · case0001').click();
+  await expect(page.locator('#human-report')).toContainText('Alerta: alert001');
+  await expect(page.getByText('Sin planos publicados.')).toBeHidden();
+  await page.getByText('Volver a informes').click();
+  await expect(panel.getByRole('button', { name: /Informe ·/ })).toBeFocused();
+  await page.getByText('Volver a la actividad').click();
+  await expect(panel.getByRole('alert')).toBeVisible();
   await expect(page.getByText('Sin planos publicados.')).toBeVisible();
 });
 
@@ -85,6 +93,8 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await expect(page.getByAltText('Plano 1')).toBeVisible();
   await page.getByRole('button', { name: /Alertas pendientes/ }).click();
   await page.locator('#attention').getByRole('button', { name: /alert001/ }).press('Enter');
+  await expect(page.getByAltText('Plano 1')).toBeHidden();
+  await page.getByText('Ver en plano').click();
   const marker = page.getByRole('button', { name: /Cámara CAM01 · 1 de 2/ });
   await expect(marker).toHaveAttribute('aria-pressed', 'true');
   await marker.click();
@@ -92,15 +102,21 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   expect(images).toBe(2);
-  const floor = page.getByLabel('Detalle de planta');
-  await floor.getByRole('button', { name: 'Alerta · alert001 · Pendiente · Alta' }).press('Enter');
+  const floor = page.locator('#area');
+  await expect(floor.getByText('Fuera del filtro')).toHaveCount(1);
+  const cameraAlert = floor.getByRole('button', { name: /Alerta · alert001.*Alta.*Pendiente/ });
+  await cameraAlert.press('Enter');
   await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
-  await floor.getByRole('button', { name: 'Incidencia · case0001 · Abierta · Baja' }).click();
+  await page.getByText('Volver a la cámara').click();
+  await expect(cameraAlert).toBeFocused();
+  await floor.getByRole('button', { name: /Incidencia · case0001.*Baja.*Abierta/ }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
   await page.route(list, route => route.fulfill({ json: [incident] }));
   await page.getByRole('button', { name: 'Actualizar' }).click();
-  await expect(page.getByRole('button', { name: /Cámara CAM01 · 0 de 1 · Prioridad Baja/ })).toBeVisible();
+  await expect(page.locator('.plan-grid button')).toHaveAttribute('aria-label', /Cámara CAM01 · 0 de 1 · Prioridad Baja/);
+  await page.getByText('Volver a la cámara').click();
   await expect(floor.getByText('Actividad de la cámara (1)')).toBeVisible();
+  await floor.getByRole('button', { name: /case0001/ }).click();
   await page.route(list, route => route.fulfill({ json: [alert, incident] }));
   await page.route(markers, route => route.fulfill({ status: 403 }));
   await page.getByRole('button', { name: 'Actualizar' }).click();
@@ -109,13 +125,19 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await expect(floor.getByRole('button', { name: /case0001/ })).toHaveCount(0);
 
   const panel = page.locator('#attention');
-  await panel.getByText('Limpiar filtros').click();
+  await panel.getByRole('button', { name: 'Quitar filtro: Alerta' }).click();
+  await expect(panel.getByRole('button', { name: 'Filtros' })).toBeFocused();
   await panel.getByRole('button', { name: /alert001/ }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
-  await page.getByRole('button', { name: 'Planta 1' }).click();
+  await page.getByText('Volver al listado').click();
+  await page.getByLabel('Plantas activas').selectOption('1');
   await expect(page.getByAltText('Plano 1')).toBeVisible();
   await panel.getByRole('button', { name: /case0001/ }).click();
+  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
+  await page.getByText('Ver en plano').click();
   await expect(page.getByAltText('Plano 2')).toBeVisible();
+  await page.getByText('Volver al caso', { exact: false }).click();
+  await expect(page.getByText('Ver en plano')).toBeFocused();
   await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
 });
 
@@ -183,6 +205,7 @@ for (const action of ['confirmation', 'confirmation without evidence', 'discard'
       await panel.getByLabel(/Justificación/).fill(' Verificado ');
     }
     await apply.click();
+    await panel.getByText('Evolución (1)').click();
     await expect(panel.getByText(/Decisión registrada/)).toBeVisible();
     await expect(panel.getByText('No hay alertas pendientes.')).toBeVisible();
     expect(calls).toBe(1);
@@ -193,6 +216,7 @@ for (const action of ['confirmation', 'confirmation without evidence', 'discard'
       if (action === 'conflict') await expect(panel.getByText(/Otro operador/)).toBeVisible();
       await panel.getByText('Archivadas', { exact: true }).click();
       await panel.getByRole('button', { name: /Descartada/ }).click();
+      await panel.getByText('Evolución (1)').click();
       await expect(panel.getByText(/Decisión registrada/)).toBeVisible();
       await expect(panel.getByLabel(/Justificación/)).toHaveCount(0);
     }
@@ -205,13 +229,16 @@ test('reopening the active alert leaves the archive and restores the requested d
   await page.route('**/api/alerts?archived=true', route => route.fulfill({ json: [] }));
   await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
   await page.goto('/');
+  await page.getByText('Revisión de alertas', { exact: true }).click();
+  await page.getByText('Archivadas', { exact: true }).click();
+  await expect(page.getByText('No hay alertas archivadas.')).toBeVisible();
   await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
   const open = page.getByText('Revisar alerta', { exact: true });
   await open.click();
-  await page.getByText('Archivadas', { exact: true }).click();
-  await expect(page.getByText('No hay alertas archivadas.')).toBeVisible();
-  await open.click();
+  await expect(page.getByText('Archivadas', { exact: true })).toBeHidden();
   await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
+  await page.getByText('Volver al detalle').click();
+  await expect(open).toBeFocused();
 });
 
 const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
@@ -279,12 +306,12 @@ test.describe('incident management', () => {
     } }));
     const panel = await openIncident(page);
     await panel.getByText('Retirar asignación').click();
-    await page.getByText('Resolución de incidencia').click();
-    await expect(page.getByText('Solicitud pendiente', { exact: true })).toBeVisible();
     data.responsibleOfficerId = null;
     await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
     await expect(panel).toContainText('En curso · Sin asignar');
     await expect(panel.getByText('Confirmar cambio')).toHaveCount(0);
+    await page.getByText('Resolución de incidencia').click();
+    await expect(panel).toBeHidden();
     await expect(page.getByText('Sin solicitudes pendientes.')).toBeVisible();
   });
 
@@ -406,7 +433,13 @@ test.describe('incident resolution', () => {
     }
     await panel.getByText(confirm).click();
     if (path.endsWith('rejection')) await expect(panel).toContainText('Sin solicitudes pendientes');
-    else await expect(page.getByText(/resuelta. Informe humano pendiente/)).toBeVisible();
+    else {
+      await expect(page.getByText(/resuelta. Informe humano pendiente/)).toBeVisible();
+      await page.route('**/api/incidents/case0001/report', r => r.fulfill({ json: pendingReport }));
+      await page.getByText('Redactar informe').click();
+      await expect(page.getByLabel('Contenido del informe')).toBeVisible();
+      await expect(page.getByText('Redactar informe')).toBeHidden();
+    }
   });
 
   test('failed submission preserves the draft for retry', async ({ page }) => {
@@ -449,6 +482,7 @@ test.describe('incident resolution', () => {
     if (change === 'Reasignar') await page.getByLabel('Efectivo responsable').selectOption('two');
     await page.getByText(change, { exact: true }).click();
     await page.getByText('Confirmar cambio').click();
+    await page.getByText('Resolución de incidencia').click();
     await expect(panel).toContainText('Sin solicitudes pendientes');
   });
 });
@@ -625,6 +659,7 @@ test('officer can clear a camera filter after losing the last assignment there',
   await page.route(list, route => route.fulfill({ json: [incident] }));
   await page.goto('/');
   const panel = page.locator('#attention');
+  await panel.getByText('Filtros', { exact: true }).click();
   const camera = panel.getByLabel('Cámara');
   await camera.selectOption('c');
   await page.route(list, route => route.fulfill({ json: [{ ...incident, id: 'case0002', cameraId: 'other' }] }));

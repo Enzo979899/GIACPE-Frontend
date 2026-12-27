@@ -10,6 +10,7 @@ type Props = {
   id: string;
   expire: () => void;
   canDelete?: boolean;
+  initialOpen?: boolean;
   onChanged?: () => void;
 };
 
@@ -48,7 +49,7 @@ function useEvidence<T>(load: (signal: AbortSignal) => Promise<T>, expire: () =>
 }
 
 export function EvidencePanel(props: Props) {
-  const [open, toggle] = useState(false);
+  const [open, toggle] = useState(props.initialOpen ?? false);
   return <section aria-label="Evidencias multimedia" className="space-y-3 text-sm">
     <Button variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>
       {open ? 'Ocultar evidencias' : 'Ver evidencias'}

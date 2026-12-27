@@ -1,6 +1,6 @@
 import { PlansPage } from './features/console/PlansPage.tsx';
 import { NotificationCenter } from './features/notifications/NotificationCenter.tsx';
-import type { NotificationPort } from './features/notifications/notifications.ts';
+import { isCaseTarget, type NotificationPort } from './features/notifications/notifications.ts';
 import { ArchivePage } from './features/archive/ArchivePage.tsx';
 import type { ArchivePort } from './features/archive/archive.ts';
 import type { EvidencePort } from './features/evidence/evidence.ts';
@@ -42,13 +42,16 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   const [sessionError, setSessionError] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const { pathname, state } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname, state, key } = useLocation();
+  const target = isCaseTarget(state?.target) ? state.target : undefined;
   const canEditFacility = user?.roles.includes('ROLE_GLOBAL_ADMIN') ?? false;
   const canViewFacility = canEditFacility || Boolean(user?.roles.includes('ROLE_MANAGER'));
 
   const canViewCases = canViewFacility || user?.roles.includes('ROLE_FIELD_OFFICER');
 
   const expireSession = useCallback(() => {
+    setMenuOpen(false);
     setUser(null);
     setMessage('La sesión ha caducado. Vuelve a entrar.');
   }, []);
@@ -90,6 +93,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
     setMessage('');
     try {
       await session.signOut();
+      setMenuOpen(false);
       setUser(null);
       setMessage('Sesión cerrada.');
     } catch (error) {
@@ -101,32 +105,48 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   }
 
   return (
-    <main className={`mx-auto w-full space-y-5 wrap-anywhere px-4 sm:px-6 ${user ? 'max-w-[112rem] py-5' : 'max-w-md py-[12vh]'}`}>
-      <header className={user ? 'flex flex-wrap items-center justify-between gap-4' : ''}>
-        <h1>{user ? <Link to="/"><img src={logo} alt="GIACPE" className="w-36" /></Link>
+    <main className={`mx-auto w-full space-y-3 wrap-anywhere px-4 sm:px-6 md:space-y-4 ${user ? 'max-w-[112rem] py-3 md:py-4' : 'max-w-md py-[12vh]'}`}
+      onKeyDown={event => {
+        if (menuOpen && event.key === 'Escape') {
+          setMenuOpen(false);
+          document.getElementById('sections-toggle')?.focus();
+        }
+      }}>
+      <header className={user ? 'flex flex-wrap items-center gap-2 md:gap-4' : ''}>
+        <h1 className="mr-auto">{user ? <Link to="/" onClick={() => setMenuOpen(false)}><img src={logo} alt="GIACPE" className="w-28 md:w-36" /></Link>
           : <img src={logo} alt="GIACPE" className="mx-auto w-44" />}</h1>
-        {user && <div className="session-controls">
-          <Button variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
-          <div className="min-w-0">
-            <h2 className="text-sm">Mi sesión</h2>
-            <p className="text-sm text-muted">{user.email}</p>
+        {user && <>
+          <NotificationCenter key={user.email} central={canViewFacility} api={notifications} expire={expireSession} />
+          <Button id="sections-toggle" variant="secondary" className="md:hidden" aria-label="Secciones y sesión"
+            aria-controls={canViewCases ? 'session principal' : 'session'} aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="2">
+              <path d={menuOpen ? 'M5 5l14 14M19 5L5 19' : 'M3 5h18M3 12h18M3 19h18'} />
+            </svg>
+          </Button>
+          <div id="session" className={`w-full items-center justify-between gap-3 md:flex md:w-auto ${menuOpen ? 'flex' : 'hidden'}`}>
+            <div className="min-w-0">
+              <h2 className="text-sm">Mi sesión</h2>
+              <p className="text-sm text-muted">{user.email}</p>
+            </div>
+            <Button className="shrink-0" variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
           </div>
-          <NotificationCenter key={user.email} api={notifications} expire={expireSession} />
-        </div>}
+        </>}
       </header>
-      {canViewCases && <nav aria-label="Principal" className="main-nav">
+      {canViewCases && <nav id="principal" aria-label="Principal" onClick={() => setMenuOpen(false)}
+        className={`main-nav flex-col items-stretch md:flex md:flex-row md:items-center ${menuOpen ? '' : 'hidden'}`}>
         <NavLink to="/" end>{canViewFacility ? 'Consola' : 'Mis incidencias'}</NavLink>
         {canViewFacility && <>
-          <NavLink to="/planos" end className={pathname.startsWith('/planos/') ? 'border-mint bg-selected' : undefined}>Planos</NavLink>
-          <NavLink to="/asignaciones">Asignación de efectivos a plantas</NavLink>
+          <NavLink to="/planos">Recinto</NavLink>
+          <NavLink to="/asignaciones">Efectivos</NavLink>
         </>}
-        <NavLink to="/archivo">Archivo de casos</NavLink>
+        <NavLink to="/archivo">Archivo</NavLink>
         {canViewFacility && <NavLink to="/analisis-video">Análisis de vídeo</NavLink>}
         {canEditFacility && <NavLink to="/usuarios">Usuarios</NavLink>}
       </nav>}
       {canViewFacility && (pathname === '/planos' || pathname.startsWith('/planos/')) &&
         <nav className="main-nav" aria-label="Gestión de planos">
-          <Link to="/planos">Planos del recinto</Link>
+          <NavLink to="/planos" end>Planos</NavLink>
           <NavLink to="/planos/plantas">Plantas</NavLink>
           <NavLink to="/planos/camaras">Cámaras</NavLink>
         </nav>}
@@ -149,9 +169,9 @@ export function App({ notifications, archive, evidence, incidents, review, atten
             <Route path="/" element={
               !user ? <Login busy={busy} onSignIn={signIn} /> :
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
-                  <ConsolePage evidence={evidence} key={user.email + canViewFacility} central={canViewFacility} admin={canEditFacility} incidents={incidents} review={review} attention={attention} plans={plans} cameras={cameras} onExpired={expireSession} />
+                  <ConsolePage evidence={evidence} key={user.email + canViewFacility + (target ? key : '')} target={target?.scope === 'ACTIVE' ? target : undefined} central={canViewFacility} admin={canEditFacility} incidents={incidents} review={review} attention={attention} plans={plans} cameras={cameras} onExpired={expireSession} />
             } />
-            {canViewCases && <Route path="/archivo" element={<ArchivePage api={archive} reports={incidents} evidence={evidence} admin={canEditFacility}
+            {canViewCases && <Route path="/archivo" element={<ArchivePage key={target ? key : ''} target={target?.scope === 'ARCHIVED' ? target : undefined} api={archive} reports={incidents} evidence={evidence} admin={canEditFacility}
               central={canViewFacility} expire={expireSession} />} />}
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <Route path="/analisis-video" element={<VideoAnalysisPage api={videoAnalysis} cameras={cameras} canUpload={canEditFacility} onExpired={expireSession} />} />}

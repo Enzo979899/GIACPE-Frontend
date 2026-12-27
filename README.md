@@ -51,35 +51,66 @@ Para probar la interfaz sin Spring, ejecuta
 
 ## Usuarios y recinto
 
-En **Usuarios**, desmarca **Cuenta habilitada**, guarda y revisa el correo
+El menú principal mantiene las rutas anteriores. En escritorio, el listado y el
+detalle comparten pantalla; en móvil, **Volver** devuelve el foco a la fila.
+En **Efectivos** puedes buscar por nombre y filtrar por planta o por **Sin planta**.
+Los contadores se calculan con `GET /api/users/field-officers` y solo cambian
+tras guardar correctamente. Desde una planta o plano, **Ver efectivos** abre
+el listado con la planta seleccionada.
+
+En **Usuarios**, busca por nombre o correo y filtra por rol o estado.
+Usa **Invitar usuario** para generar una invitación o elige una cuenta pendiente
+para renovarla. Para desactivar una cuenta seleccionada, desmarca **Cuenta habilitada**, guarda y revisa el correo
 y el rol antes de confirmar la desactivación. Cancelar restaura los valores
 de la cuenta. Al refrescar Atención activa, las intervenciones que hayan
 perdido su responsable aparecerán como **Sin asignar**.
 
-En **Cámaras**, el administrador global puede editar la referencia técnica y
-el estado. El seguimiento
-de detección puede impedir la desactivación. Los gestores tienen acceso de lectura.
+En **Recinto → Planos**, selecciona una planta y pulsa un marcador o su nombre
+para ver el estado y la referencia de vídeo de la cámara. **Editar posiciones**
+abre el editor, donde el administrador global puede crear cámaras y cambiar
+su estado. Un seguimiento de detección puede impedir la desactivación.
+Los gestores tienen acceso de lectura.
 
 Pulsa **Configurar vídeo** en una cámara registrada para asociar o sustituir
 la referencia de un vídeo pregrabado (hasta 255 caracteres). **Retirar vídeo**
 elimina la asociación. El listado refleja la respuesta del servidor.
 La configuración solo guarda la referencia y no sube archivos.
 
+### Análisis de vídeo
+
+Filtra los trabajos recientes por estado. **En proceso** incluye los enviados
+a IA y los que ya se están analizando. Mientras haya trabajos en cola o en
+proceso, se actualiza la lista automáticamente. **Nuevo análisis** permite al
+administrador seleccionar una cámara activa y enviar un MP4 de hasta 1 GB.
+El gestor puede consultar resultados, pero no enviar archivos.
+
 ## Atención activa
+
+En escritorio, **Atención activa** permanece a la izquierda. A la derecha
+se alternan el plano, la actividad de una cámara, el detalle del caso y la
+operación en curso. En móvil, usa **Actividad**, **Plano** e **Informes**;
+el botón **Secciones y sesión** reúne la navegación general y el cierre de sesión.
+
+Los contadores del resumen son accesos rápidos que sustituyen los filtros.
+**Todo** los restablece. Abre **Filtros** para combinar criterios y quita
+cada uno con su botón **×**. Al volver de un caso o de Informes se conservan
+los filtros de actividad.
 
 La consola consulta el listado autorizado, el resumen y los marcadores por
 cámara. Los agentes de campo solo consultan sus incidencias asignadas.
-Los filtros se aplican al listado completo en memoria y respetan el orden
-de Spring. Las fechas se introducen en hora local, con inicio incluido y fin
+La lista muestra primero los casos de mayor prioridad y, en caso de empate,
+los más antiguos. Las fechas se introducen en hora local, con inicio incluido y fin
 excluido. El resumen conserva los totales globales. En el plano, la fracción
 indica cuántos casos coinciden con el filtro sobre el total de la cámara.
 
-Pulsa un marcador de cámara o selecciónalo con Intro. El foco pasa a su
+Selecciona la planta sobre el plano y la cámara en el desplegable inferior,
+o pulsa un marcador de cámara con el ratón o con Intro. El foco pasa a su
 actividad. Elige una alerta o incidencia por identificador, estado y prioridad
 para abrir su detalle. Se incluyen los casos de la cámara fuera del filtro.
 Solo se ofrecen situaciones presentes tanto en el marcador como en el listado
 autorizado. Si desaparecen de cualquiera de los dos, se cierra el detalle
-abierto desde ese marcador.
+abierto desde ese marcador. Desde el detalle, **Ver en plano** busca la
+cámara en las plantas publicadas y **Volver al caso** recupera el detalle.
 
 La consola vuelve a consultar los datos 15 segundos después de cada ciclo,
 al recuperar la visibilidad y al pulsar Actualizar. Una advertencia identifica
@@ -99,6 +130,11 @@ la lectura sin modificar la alerta o incidencia. La bandeja se actualiza cada
 15 segundos mientras la pestaña está visible y al volver a ella. Si falla la
 consulta, se indica que los datos pueden estar desactualizados.
 
+Si el servidor incluye un destino opcional `target: { type, id, scope }`, el
+aviso ofrece **Abrir caso** (ACTIVE) o **Ver en archivo** (ARCHIVED). Solo se
+abre si coincide con el tipo e identificador de un caso del listado autorizado.
+Los avisos sin destino siguen disponibles. Véase [contrato para backend](./PROMPT-BACKEND.md).
+
 ## Revisión de alertas
 
 Los gestores y administradores globales pueden abrir Revisión de alertas
@@ -116,7 +152,7 @@ y el conflicto entre operadores con respuestas simuladas.
 
 ## Evidencias multimedia
 
-En Revisión de alertas o en el detalle de una incidencia de Atención activa,
+En Revisión de alertas o en el detalle de una alerta o incidencia de Atención activa,
 pulsa **Ver evidencias** para consultar las capturas y clips. El servidor
 comprueba el acceso de nuevo al abrir cada archivo. Solo se muestra uno a la vez.
 Las entradas retiradas o sin archivo conservan su fecha y no permiten abrirlo.
@@ -157,8 +193,9 @@ resuelven la incidencia y dejan el informe humano pendiente.
 
 La vista identifica la solicitud pendiente por los eventos del historial.
 Pulsa Actualizar solicitudes para consultar decisiones de otros usuarios.
-La vista abierta se actualiza al gestionar la incidencia, incluida la
-cancelación de la solicitud por retirada o reasignación del responsable.
+Gestión y resolución se alternan en el mismo panel. Al volver a abrir la
+resolución se consultan las solicitudes, incluida cualquier cancelación
+por retirada o reasignación del responsable.
 
 ### Informe humano de una incidencia resuelta
 
@@ -173,18 +210,19 @@ para consultar la versión registrada. El servidor valida la autorización.
 
 ### Archivo de casos
 
-En **Menú → Archivo de casos**, central puede consultar alertas e incidencias archivadas.
+En **Archivo**, central puede consultar alertas e incidencias archivadas.
 Los efectivos solo ven las incidencias que les devuelve el servidor según sus permisos.
 Selecciona **Ver historial** para consultar la fecha de archivo y la cronología.
 
-Como administrador global, elige Alertas o Incidencias e introduce el UUID de una alerta
-descartada o de una incidencia resuelta. Para una alerta confirmada, utiliza el UUID de
-su incidencia resuelta. Pulsa **Revisar antes de archivar**, comprueba el caso y selecciona
+Abre **Filtros** para combinar criterios y quita cada filtro con ×.
+En las incidencias, alterna entre **Historial**, **Informes** y **Evidencias**.
+El administrador global puede filtrar por **Disponibles para archivar**.
+Pulsa **Revisar antes de archivar**, comprueba el caso y selecciona
 **Confirmar archivo**. El archivo es lógico y conserva el historial y las referencias.
 
 ### Administración de planos
 
-En **Planos**, el administrador global puede crear una planta y cargar una
+En **Recinto**, el administrador global puede crear una planta y cargar una
 imagen PNG o JPEG de hasta 10 MB y 25 megapíxeles. La carga deja el plano
 sin asignar. Selecciona la planta de destino y el plano para ver la imagen
 y las posiciones registradas antes de publicar.

@@ -45,7 +45,7 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   });
 
   await page.goto('/usuarios');
-  await page.getByText('Preautorizar o renovar').click();
+  await page.getByText('Invitar usuario').click();
   await expect(page.getByRole('button', { name: 'Actualizar lista' })).toHaveCount(0);
   await expect(page.getByLabel('ID de usuario')).toHaveCount(0);
   await page.getByLabel('Nombre').fill(officer.name);
@@ -56,8 +56,8 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   await page.getByLabel('Buscar por nombre').fill('Nadie');
   await expect(page.getByText('Sin coincidencias.')).toBeVisible();
   await page.getByLabel('Buscar por nombre').fill('rUIz');
-  await expect(page.getByText('Pendiente de activación')).toBeVisible();
-  await page.getByRole('button', { name: 'Seleccionar para renovar invitación' }).click();
+  await expect(page.getByText('Pendiente de activación', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Renovar invitación' }).click();
   await page.getByRole('button', { name: 'Renovar enlace' }).click();
   await expect(page.getByRole('link', { name: 'Abrir página de activación' })).toHaveCount(0);
   await expect(page.getByLabel('Enlace', { exact: true })).toHaveValue('http://127.0.0.1:5174/activate#token=test-2');
@@ -70,7 +70,8 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   users = [{ ...officer, activationStatus: 'ACTIVATED', enabled: true }];
   await page.getByText('Ver usuarios').click();
   await page.getByRole('button', { name: 'Actualizar lista' }).click();
-  const row = page.getByRole('listitem').filter({ hasText: officer.name });
+  await page.getByRole('button', { name: /Ana Ruiz/ }).click();
+  const row = page.getByRole('region', { name: 'Detalle de usuario' });
   await row.getByLabel('Rol').selectOption('MANAGER');
   await row.getByLabel('Cuenta habilitada').uncheck();
   await row.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -81,7 +82,7 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   await row.getByRole('button', { name: 'Guardar cambios' }).click();
   await row.getByRole('button', { name: 'Confirmar desactivación' }).click();
   await expect(page.getByText('Cuenta deshabilitada.')).toBeVisible();
-  await expect(row.getByText('MANAGER · Deshabilitada')).toBeVisible();
+  await expect(row.getByText('Gestor · Deshabilitada')).toBeVisible();
 });
 
 for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
@@ -121,7 +122,7 @@ for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
     });
 
     await page.goto('/asignaciones');
-    await page.getByRole('combobox', { name: 'Efectivo', exact: true }).selectOption(officerId);
+    await page.getByRole('button', { name: /Ana Ruiz.*Sin planta/ }).click();
     await expect(page.getByText('Asignación actual: Sin planta')).toBeVisible();
     await page.getByLabel('Nueva planta').selectOption('north');
     await page.getByRole('button', { name: 'Asignar planta' }).click();
@@ -139,3 +140,20 @@ for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
     }
   });
 }
+
+test('account filters combine role, email and status without enabling self-edits', async ({ page }) => {
+  await page.route('**/api/auth/me', r => r.fulfill({ json: { email: 'admin@example.test', roles: ['ROLE_GLOBAL_ADMIN'] } }));
+  await page.route('**/api/users', r => r.fulfill({ json: [
+    { ...officer, enabled: true, activationStatus: 'ACTIVATED' },
+    { id: 'admin', name: 'Raquel', email: 'admin@example.test', role: 'GLOBAL_ADMIN', enabled: true, activationStatus: 'ACTIVATED' },
+  ] }));
+  await page.goto('/usuarios');
+  await page.getByLabel('Buscar por nombre o correo').fill('@example.test');
+  await page.getByLabel('Filtrar por rol').selectOption('GLOBAL_ADMIN');
+  await page.getByRole('button', { name: 'Habilitadas 1', exact: true }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: /Raquel/ }).click();
+  await expect(page.getByText(/Tu cuenta/)).toBeVisible();
+  await expect(page.getByLabel('Cuenta habilitada')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Archivar usuario/ })).toHaveCount(0);
+});

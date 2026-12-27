@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
+import { AiReport } from '../../shared/ui/AiReport.tsx';
 import { states } from '../operations/activeAttention.ts';
 import { allowed, type Change, type IncidentPort } from './incidents.ts';
-import { AiReport } from '../../shared/ui/AiReport.tsx';
 
 const messages = {
   activate: 'Intervención activada.',
@@ -16,11 +16,12 @@ type Props = {
   id: string;
   api: IncidentPort;
   floors: Record<string, string>;
+  initialReport: string | null;
   expire: () => void;
   refresh: () => void;
 };
 
-export function IncidentPanel({ id, api, floors, expire, refresh }: Props) {
+export function IncidentPanel({ id, api, floors, initialReport, expire, refresh }: Props) {
   const load = useCallback(() => api.detail(id), [api, id]);
   const detail = useRecords(load, expire);
   const officers = useRecords(api.officers, expire);
@@ -48,15 +49,15 @@ export function IncidentPanel({ id, api, floors, expire, refresh }: Props) {
     refresh();
   }
 
-  return <section aria-label="Gestión de incidencia" className="space-y-3 rounded-md border border-line bg-ink p-3 text-sm">
+  return <section id="management" tabIndex={-1} aria-label="Gestión de incidencia" className="space-y-3 rounded-md border border-line bg-ink p-3 text-sm">
     <h3>Gestión de incidencia</h3>
     {detail.error && <p role="alert" className="text-danger">{detail.error}</p>}
     {detail.notice && <p role="status" className="text-mint">{detail.notice}</p>}
     {detail.loading ? <p>Cargando incidencia…</p> : detail.loadError || !item ?
       <Button variant="secondary" onClick={detail.reload}>Reintentar consulta de incidencia</Button> : <>
-        <p>Alerta de origen · {item.alertId}</p>
+        <details><summary>Alerta de origen</summary>{item.alertId}</details>
+        <AiReport report={item.aiReport ?? initialReport} collapsible />
         <p>{item.status === 'RESOLVED' ? 'Resuelta' : states[item.status]} · {current ? name(current) : 'Sin asignar'}</p>
-        <AiReport report={item.aiReport} />
         {item.status !== 'RESOLVED' && <fieldset disabled={detail.busy} className="min-w-0 space-y-3">
           {pending ? <>
             <p>{pending.action === 'reassign' ? 'Reasignar a ' + name(pending.officerId) : 'Retirar la asignación'}.

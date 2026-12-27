@@ -23,6 +23,7 @@ async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN') {
     plan, cameras: [{ targetId: 'C1', x: 0.3, y: 0.5 }],
   } }));
   await page.route('**/api/floor-plans/new/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/cameras', r => r.fulfill({ json: [] }));
   await page.goto('/planos');
 }
 
@@ -79,7 +80,7 @@ test('replacement requires fresh review and reports conflicts', async ({ page })
 
 test('manager can preview plans without administration controls', async ({ page }) => {
   await setup(page, 'ROLE_MANAGER');
-  await page.getByRole('listitem').filter({ hasText: 'Nuevo' }).getByText('Ver plano').click();
+  await page.getByRole('button', { name: /Nuevo.*Sin asignar/ }).click();
   await expect(page.getByAltText('Nuevo')).toBeVisible();
   await expect(page.getByRole('button', { name: /Activar|Archivar|Cargar plano|Editar posiciones|Publicar/ })).toHaveCount(0);
 });
@@ -100,7 +101,8 @@ test('reviewed replacement publishes the selected plan', async ({ page }) => {
 });
 
 async function openEditor(page: Page, name = 'Nuevo') {
-  await page.getByRole('listitem').filter({ hasText: name }).getByText('Editar posiciones').click();
+  await page.getByRole('listitem').filter({ hasText: name }).getByRole('button').click();
+  await page.getByRole('button', { name: 'Editar posiciones' }).click();
 }
 
 async function edit(page: Page, name = 'Nuevo') {
@@ -200,8 +202,35 @@ test('recovers an archived plan and opens reassignment', async ({ page }) => {
     return r.fulfill({ status: 204 });
   });
   await page.getByRole('button', { name: 'Actualizar datos' }).click();
+  await page.getByRole('button', { name: /Archivados 1/ }).click();
   await page.getByRole('button', { name: 'Recuperar para reasignar' }).click();
   await expect(page.getByLabel('Plano sin asignar')).toHaveValue('new');
   await page.getByLabel('Planta de destino').selectOption('b');
   await expect(page.getByRole('button', { name: 'Publicar plano' })).toBeVisible();
+});
+
+test('manager navigates from a floor to the camera and its assigned officers', async ({ page }) => {
+  await setup(page, 'ROLE_MANAGER');
+  await page.route('**/api/cameras', r => r.fulfill({ json: [
+    { id: 'C1', technicalReference: 'Entrada', status: 'ACTIVE', videoReference: 'entrada.mp4' },
+  ] }));
+  await page.route('**/api/floor-plans/old', r => r.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', floorId: 'a', enabled: true },
+    cameras: [{ targetId: 'C1', x: 0.3, y: 0.5 }],
+  } }));
+  await page.route('**/api/floor-plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/users/field-officers', r => r.fulfill({ json: [
+    { id: 'one', name: 'Ada', floorId: 'a' }, { id: 'two', name: 'Alex', floorId: null },
+  ] }));
+  await page.getByRole('link', { name: 'Plantas', exact: true }).click();
+  await page.getByRole('link', { name: 'Ver plano' }).click();
+  await page.getByRole('button', { name: 'Cámara Entrada', exact: true }).click();
+  await expect(page.getByText('Vídeo: entrada.mp4')).toBeVisible();
+  await page.getByRole('link', { name: 'Ver cámara' }).click();
+  await expect(page.getByRole('heading', { name: 'Datos de cámara · Entrada' })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Ver efectivos' }).click();
+  await expect(page.getByRole('button', { name: 'Baja 1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Ada/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Alex/ })).toHaveCount(0);
 });
