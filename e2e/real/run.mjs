@@ -64,7 +64,7 @@ async function startMailpit() {
   throw Error('Mailpit no está disponible');
 }
 
-async function start(cameraId) {
+async function start(cameraId, smtpPort) {
   await stop();
   const port = docker('port', db, '5432/tcp').split(':').at(-1);
   const config = cameraId ? {
@@ -81,7 +81,7 @@ async function start(cameraId) {
       DB_PORT: port, DB_HOST: '127.0.0.1', DB_USER: 'postgres', DB_NAME: 'postgres', DB_PASSWORD: password,
       GIACPE_BOOTSTRAP_ADMIN_NAME: 'Admin', GIACPE_BOOTSTRAP_ADMIN_EMAIL: 'admin@example.test',
       GIACPE_BOOTSTRAP_ADMIN_PASSWORD: password, SPRING_APPLICATION_JSON: JSON.stringify(config),
-      SMTP_HOST: '127.0.0.1', SMTP_PORT: mailpit.smtpPort, SMTP_USERNAME: '', SMTP_PASSWORD: '',
+      SMTP_HOST: '127.0.0.1', SMTP_PORT: smtpPort, SMTP_USERNAME: '', SMTP_PASSWORD: '',
       SMTP_AUTH: 'false', SMTP_STARTTLS: 'false', SMTP_FROM: 'no-reply@example.test',
       GIACPE_ACTIVATION_PAGE_URL: 'http://127.0.0.1:5193/activate',
     },
@@ -106,7 +106,7 @@ try {
   db = docker('run', '--pull=never', '-d', '--rm', '-e', 'POSTGRES_PASSWORD',
     '-v', '/var/lib/postgresql/data', '-p', '127.0.0.1::5432', 'postgres:17-alpine');
   await waitForDatabase();
-  process.env.GIACPE_BACKEND_URL = await start();
+  process.env.GIACPE_BACKEND_URL = await start(undefined, mail.smtpPort);
   server = await createServer({ cacheDir: join(directory, 'vite-cache'), server: { port: 5193, strictPort: true } });
   await server.listen();
   browser = await chromium.launch();
@@ -118,7 +118,7 @@ try {
       docker('restart', '-t', '5', db);
       await waitForDatabase();
     }
-    process.env.GIACPE_BACKEND_URL = await start(cameraId);
+    process.env.GIACPE_BACKEND_URL = await start(cameraId, mail.smtpPort);
     server = await createServer({ cacheDir: join(directory, 'vite-cache'), server: { port: 5193, strictPort: true } });
     await server.listen();
   }, mail.url);
