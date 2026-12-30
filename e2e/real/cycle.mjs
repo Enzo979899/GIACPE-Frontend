@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { strict as assert } from 'node:assert';
+import { setTimeout as delay } from 'node:timers/promises';
 import { expect } from '@playwright/test';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
@@ -19,8 +20,28 @@ async function api(page, method, path, data, expected) {
   return response.ok() && response.headers()['content-type']?.includes('json') ? response.json() : null;
 }
 
-export async function runCycle(browser, password, token, clip, restart) {
+export async function runCycle(browser, password, token, clip, restart, mailpitUrl) {
   const baseURL = 'http://127.0.0.1:5193';
+  async function waitForInvitation(recipient) {
+    const query = encodeURIComponent('to:' + recipient);
+    for (let attempt = 0; attempt < 120; attempt++) {
+      const search = await fetch(mailpitUrl + '/api/v1/search?query=' + query);
+      if (search.ok) {
+        const result = await search.json();
+        const message = result.messages?.[0];
+        if (message) {
+          const detail = await (await fetch(mailpitUrl + '/api/v1/message/' + message.ID)).json();
+          const body = [detail.Text, detail.HTML].filter(Boolean).join('\n').replaceAll('&amp;', '&');
+          const href = body.match(/href=["']([^"']+\/activate(?:#[^"']+)*)["']/i)?.[1];
+          const text = body.match(/https?:\/\/[^\s<>"']+\/activate(?:#[^\s<>"']+)?/i)?.[0];
+          const activationUrl = href ?? text;
+          if (activationUrl) return activationUrl.replace(/[),.]+$/, '');
+        }
+      }
+      await delay(250);
+    }
+    throw Error('No se recibió la invitación por correo para ' + recipient);
+  }
   async function login(name, invitation) {
     const page = await browser.newPage({ baseURL });
     page.setDefaultTimeout(6000);
@@ -56,7 +77,8 @@ export async function runCycle(browser, password, token, clip, restart) {
   await reboot();
   async function enroll(name, role) {
     const invitation = await post('/users/preauthorizations', { name, email: name + '@example.test', role });
-    const page = await login(name, invitation);
+    const activationUrl = await waitForInvitation(name + '@example.test');
+    const page = await login(name, { ...invitation, activationUrl });
     if (role === 'FIELD_OFFICER') await put('/users/' + invitation.userId + '/floor', { floorId: floor.id });
     return { page, id: invitation.userId };
   }

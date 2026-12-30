@@ -188,7 +188,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   function showInvitation(result: InvitationData) {
     setInvitation(result);
     setRenewId(result.userId);
-    setFeedback('Invitación generada.');
+    setFeedback('Invitación enviada por correo.');
   }
 
   function preauthorize(event: FormEvent<HTMLFormElement>) {
@@ -207,13 +207,17 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
       showInvitation(await api.preauthorize({ name, email, role }));
       form.reset();
       await reload();
-    }, { 409: 'Ya existe una cuenta con ese correo.' });
+    }, {
+      409: 'Ya existe una cuenta con ese correo.',
+      503: 'No se pudo enviar el correo. Inténtalo de nuevo',
+    });
   }
 
   function renew(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     run(async () => showInvitation(await api.renew(renewId)), {
       409: 'No se puede renovar la invitación de ese usuario.',
+      503: 'No se pudo enviar el correo. Inténtalo de nuevo',
     });
   }
 
@@ -307,7 +311,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
               <input name="email" type="email" maxLength={255} required />
             </Field>
             <RoleSelect placeholder />
-            <Button type="submit" disabled={busy || listing.loading}>Generar invitación</Button>
+            <Button type="submit" disabled={busy || listing.loading}>Enviar invitación</Button>
           </form>
         </div>
         <div className="space-y-4">
@@ -320,7 +324,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
                   <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
               </select>
             </Field>
-            <Button type="submit" disabled={busy}>Renovar enlace</Button>
+            <Button type="submit" disabled={busy}>Enviar invitación</Button>
           </form>
         </div>
       </div>}
