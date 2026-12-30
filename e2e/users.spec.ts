@@ -22,6 +22,8 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   }));
   let users: object[] = [];
   let invitationNumber = 0;
+  let failPreauthorization = true;
+  let failRenewal = true;
   await page.route('**/api/users**', async (route) => {
     const request = route.request();
     if (request.method() === 'GET') return route.fulfill({ json: users });
@@ -34,9 +36,17 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
     }
     if (request.url().endsWith('/preauthorizations')) {
       expect(request.postDataJSON()).toEqual({ name: officer.name, email: officer.email, role: officer.role });
+      if (failPreauthorization) {
+        failPreauthorization = false;
+        return route.fulfill({ status: 503 });
+      }
       users = [{ ...officer, activationStatus: 'PENDING', enabled: false }];
     } else {
       expect(request.url()).toContain(`/${officerId}/activation-invitation/renew`);
+      if (failRenewal) {
+        failRenewal = false;
+        return route.fulfill({ status: 503 });
+      }
     }
     return route.fulfill({ json: {
       userId: officerId, activationUrl: `http://localhost:8080/activate#token=test-${++invitationNumber}`,
@@ -51,14 +61,23 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
   await page.getByLabel('Nombre').fill(officer.name);
   await page.getByLabel('Correo electrónico').fill(officer.email);
   await page.getByLabel('Rol').selectOption(officer.role);
-  await page.getByRole('button', { name: 'Generar invitación' }).click();
+  await page.locator('form').first().getByRole('button', { name: 'Enviar invitación' }).click();
+  await expect(page.getByText('No se pudo enviar el correo. Inténtalo de nuevo')).toBeVisible();
+  await expect(page.getByLabel('Nombre')).toHaveValue(officer.name);
+  await expect(page.getByLabel('Correo electrónico')).toHaveValue(officer.email);
+  await expect(page.getByLabel('Rol')).toHaveValue(officer.role);
+  await page.locator('form').first().getByRole('button', { name: 'Enviar invitación' }).click();
+  await expect(page.getByText('Invitación enviada por correo.')).toBeVisible();
   await page.getByText('Ver usuarios').click();
   await page.getByLabel('Buscar por nombre').fill('Nadie');
   await expect(page.getByText('Sin coincidencias.')).toBeVisible();
   await page.getByLabel('Buscar por nombre').fill('rUIz');
   await expect(page.getByText('Pendiente de activación', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Renovar invitación' }).click();
-  await page.getByRole('button', { name: 'Renovar enlace' }).click();
+  await page.locator('form').nth(1).getByRole('button', { name: 'Enviar invitación' }).click();
+  await expect(page.getByText('No se pudo enviar el correo. Inténtalo de nuevo')).toBeVisible();
+  await page.locator('form').nth(1).getByRole('button', { name: 'Enviar invitación' }).click();
+  await expect(page.getByText('Invitación enviada por correo.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Abrir página de activación' })).toHaveCount(0);
   await expect(page.getByLabel('Enlace', { exact: true })).toHaveValue('http://127.0.0.1:5174/activate#token=test-2');
   await page.getByRole('button', { name: 'Copiar enlace' }).click();
