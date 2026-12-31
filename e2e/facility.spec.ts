@@ -1,0 +1,161 @@
+import { expect, test } from './mockApi.ts';
+import type { Page } from './mockApi.ts';
+
+async function mockSession(page: Page, role: string) {
+  await page.route('**/api/notifications', route => route.fulfill({ json: [] }));
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    json: { email: 'account@example.test', roles: [role] },
+  }));
+}
+
+test('global administrator manages floors and handles assignment conflicts', async ({ page }) => {
+  await mockSession(page, 'ROLE_GLOBAL_ADMIN');
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  let archived = false;
+  const floor = { id: 'north', name: 'Norte', enabled: false, planId: null };
+  await page.route('**/api/floor-plans', route => route.fulfill({ json: [] }));
+  await page.route('**/api/floors', route => route.fulfill({ json: archived ? [] : [floor] }));
+  let attempts = 0;
+  await page.route('**/api/floors/north', route => {
+    expect(route.request().method()).toBe('DELETE');
+    expect(route.request().headers()['x-csrf']).toBe('test');
+    if (++attempts === 1) return route.fulfill({ status: 409 });
+    archived = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/plantas');
+  const archive = page.getByRole('button', { name: 'Eliminar planta Norte' });
+  await archive.click();
+  await page.getByRole('dialog').getByText('Cancelar').click();
+  expect(attempts).toBe(0);
+  await archive.click();
+  await page.getByText('Confirmar eliminación').click();
+  await expect(page.getByRole('alert')).toContainText('Reasigna a los efectivos');
+  await archive.click();
+  await page.getByText('Confirmar eliminación').click();
+  await expect(page.getByText('No hay plantas registradas.')).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+test('admin creates a camera in a plan, changes its status and archives it from the catalogue', async ({ page }) => {
+  await mockSession(page, 'ROLE_GLOBAL_ADMIN');
+  await page.route('**/api/auth/csrf', r => r.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  const plan = { id: 'p', name: 'Principal', enabled: false, floorId: null };
+  let listed = false;
+  let tracking = true;
+  let status = 'ACTIVE';
+  await page.route('**/api/floors', r => r.fulfill({ json: [] }));
+  await page.route('**/api/floor-plans', r => r.fulfill({ json: [plan] }));
+  await page.route('**/api/floor-plans?archived=true', r => r.fulfill({ json: [] }));
+  await page.route('**/api/floor-plans/p', r => r.fulfill({ json: {
+    plan, cameras: listed ? [{ targetId: 'c', x: .5, y: .5 }] : [],
+  } }));
+  await page.route('**/api/floor-plans/p/image', r => r.fulfill({ status: 404 }));
+  await page.route('**/api/floor-plans/p/cameras', r => {
+    expect(r.request().method()).toBe('POST');
+    expect(r.request().postDataJSON()).toEqual({ technicalReference: 'CAM-01', status });
+    listed = true;
+    return r.fulfill({ status: 201, json: { targetId: 'c', x: .5, y: .5 } });
+  });
+  const camera = () => ({ id: 'c', technicalReference: 'CAM-01', status, videoReference: null });
+  await page.route('**/api/cameras', r => r.fulfill({ json: listed ? [camera()] : [] }));
+  await page.route('**/api/cameras/c/status', r => {
+    if (tracking) return r.fulfill({ status: 409 });
+    status = r.request().postDataJSON().status;
+    return r.fulfill({ json: camera() });
+  });
+  await page.route('**/api/cameras/c', r => {
+    expect(r.request().method()).toBe('DELETE');
+    listed = false;
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto('/planos');
+  await page.getByRole('button', { name: /Principal.*Sin asignar/ }).click();
+  await page.getByRole('button', { name: 'Editar posiciones' }).click();
+  await page.getByLabel('Referencia técnica').fill('CAM-01');
+  await expect(page.getByLabel('Zona')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Crear cámara' }).click();
+  const deactivate = page.getByRole('button', { name: 'Desactivar cámara CAM-01' });
+  await deactivate.click();
+  await expect(page.getByText(/seguimiento de detección activo/)).toBeVisible();
+  tracking = false;
+  await deactivate.click();
+  await page.getByRole('button', { name: 'Activar cámara CAM-01', exact: true }).click();
+  await expect(deactivate).toBeVisible();
+  await page.getByRole('link', { name: 'Cámaras', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Crear cámara' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Archivar cámara CAM-01' }).click();
+  await page.getByText('Confirmar archivo').click();
+  await expect(page.getByText('No hay cámaras registradas.')).toBeVisible();
+});
+
+test('manager can view floors and cameras without editing controls', async ({ page }) => {
+  await mockSession(page, 'ROLE_MANAGER');
+  await page.route('**/api/floors', route => route.fulfill({ json: [{ id: 'north', name: 'Norte', enabled: false }] }));
+  await page.route('**/api/floor-plans', route => route.fulfill({ json: [] }));
+  await page.route('**/api/cameras', (route) => route.fulfill({
+    json: [{ id: 'camera-1', technicalReference: 'CAM-01', status: 'ACTIVE' }],
+  }));
+
+  await page.goto('/plantas');
+  await expect(page.getByText('Norte', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /eliminar planta|guardar planta/i })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Cámaras' }).click();
+  await expect(page.getByText('CAM-01', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /editar cámara|crear cámara|configurar vídeo|activar cámara|archivar cámara/i })).toHaveCount(0);
+});
+
+test('field officer cannot access facility navigation or routes', async ({ page }) => {
+  await mockSession(page, 'ROLE_FIELD_OFFICER');
+  await page.route('**/api/dashboard/active-attention', route => route.fulfill({ json: [] }));
+  const facilityRequests: string[] = [];
+  await page.route(/\/api\/(floors|floor-plans|cameras)/, (route) => {
+    facilityRequests.push(route.request().url());
+    return route.fulfill({ status: 403 });
+  });
+
+  for (const path of ['/plantas', '/camaras']) {
+    await page.goto(path);
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('link', { name: /Plantas|Cámaras|Planos/ })).toHaveCount(0);
+  }
+  expect(facilityRequests).toEqual([]);
+});
+
+test('admin associates, replaces and removes a prerecorded video after a denied write', async ({ page }) => {
+  await mockSession(page, 'ROLE_GLOBAL_ADMIN');
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  const camera = { id: 'one', technicalReference: 'CAM-01', status: 'ACTIVE', videoReference: null };
+  await page.route('**/api/cameras', route => route.fulfill({ json: [camera] }));
+  const writes: unknown[] = [];
+  await page.route('**/api/cameras/one/video-source', route => {
+    const request = route.request();
+    expect(request.method()).toBe('PUT');
+    expect(request.headers()['x-csrf']).toBe('test');
+    writes.push(request.postDataJSON());
+    if (writes.length === 1) return route.fulfill({ status: 403 });
+    return route.fulfill({ json: { ...camera, ...request.postDataJSON() } });
+  });
+  await page.goto('/camaras');
+  const configure = page.getByRole('button', { name: 'Configurar vídeo de CAM-01' });
+  const input = page.getByLabel('Referencia del vídeo');
+  const save = page.getByRole('button', { name: 'Guardar vídeo' });
+  await configure.click();
+  await input.fill('   ');
+  await expect(save).toBeDisabled();
+  await input.fill(' norte.mp4 ');
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('No tienes permiso');
+  await save.click();
+  await expect(page.getByText('Vídeo: norte.mp4')).toBeVisible();
+  await configure.click();
+  await expect(input).toHaveValue('norte.mp4');
+  await input.fill('sur.mp4');
+  await save.click();
+  await expect(page.getByText('Vídeo: sur.mp4')).toBeVisible();
+  await configure.click();
+  await page.getByRole('button', { name: /Retirar vídeo/ }).click();
+  await page.getByRole('button', { name: 'Confirmar eliminación' }).click();
+  await expect(page.getByText('Vídeo: Sin asociar')).toBeVisible();
+  expect(writes).toEqual(['norte.mp4', 'norte.mp4', 'sur.mp4', null].map(videoReference => ({ videoReference })));
+});
