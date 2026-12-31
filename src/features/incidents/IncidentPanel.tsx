@@ -1,3 +1,4 @@
+import type { PlansPort } from '../console/plans.ts';
 import { useCallback, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -15,16 +16,23 @@ const messages = {
 type Props = {
   id: string;
   api: IncidentPort;
-  floors: Record<string, string>;
+  plans: PlansPort;
   initialReport: string | null;
   expire: () => void;
   refresh: () => void;
 };
 
-export function IncidentPanel({ id, api, floors, initialReport, expire, refresh }: Props) {
+export function IncidentPanel({ id, api, plans, initialReport, expire, refresh }: Props) {
   const load = useCallback(() => api.detail(id), [api, id]);
   const detail = useRecords(load, expire);
-  const officers = useRecords(api.officers, expire);
+  const loadRoster = useCallback(async () => {
+    const [officers, available] = await Promise.all([api.officers(), plans.list()]);
+    const names = new Map(available.map(plan => [plan.id, plan.name]));
+    return officers.map(officer => ({
+      ...officer, planName: officer.planId ? names.get(officer.planId) ?? 'Plano no disponible' : 'Sin plano',
+    }));
+  }, [api, plans]);
+  const officers = useRecords(loadRoster, expire);
   const [selected, select] = useState('');
   const [pending, confirm] = useState<Change>();
   const item = detail.data;
@@ -74,7 +82,7 @@ export function IncidentPanel({ id, api, floors, initialReport, expire, refresh 
                   <select value={selected} onChange={event => select(event.target.value)}>
                     <option value="">Selecciona un efectivo</option>
                     {roster.filter(o => o.id !== current).map(o => <option key={o.id} value={o.id}>
-                      {o.name} · {o.floorId ? floors[o.floorId] ?? o.floorId : 'Sin planta'}
+                      {o.name} · {o.planName}
                     </option>)}
                   </select>
                 </label>

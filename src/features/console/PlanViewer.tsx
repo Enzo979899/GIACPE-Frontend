@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Button } from '../../shared/ui/Button.tsx';
 import { useRecords } from '../../shared/useRecords.ts';
 import type { Camera } from '../cameras/cameras.ts';
-import type { Floor, FloorPlansPort, Plan, Position } from './floorPlans.ts';
+import type { PlanSummary, PlansPort, Plan, Position } from './plans.ts';
 
 type Props = {
   markers: MarkerGroup[];
@@ -12,50 +12,50 @@ type Props = {
   pending: boolean;
   failed: boolean;
   retry: () => void;
-  api: FloorPlansPort;
+  api: PlansPort;
   onExpired: () => void;
   cameras: Camera[];
   cameraId?: string;
   onCamera: (camera: Camera, marker: boolean) => void;
-  floor?: Floor;
-  floors: Pick<ReturnType<typeof useRecords<Floor[]>>, 'loading' | 'loadError' | 'reload' | 'data'>;
+  summary?: PlanSummary;
+  publishedPlans: Pick<ReturnType<typeof useRecords<PlanSummary[]>>, 'loading' | 'loadError' | 'reload' | 'data'>;
   cameraRecords: Pick<ReturnType<typeof useRecords<Camera[]>>, 'loading' | 'loadError' | 'reload'>;
-  selectFloor: (floor: Floor) => void;
+  selectPlan: (summary: PlanSummary) => void;
   activity: number;
   showActivity: () => void;
 };
 
-export function FloorViewer(props: Props) {
-  const { plan, pending, failed, retry, floors, floor, cameras, cameraRecords, activity } = props;
+export function PlanViewer(props: Props) {
+  const { plan, pending, failed, retry, publishedPlans, summary, cameras, cameraRecords, activity } = props;
 
   return (
     <section aria-labelledby="plan" className="flex min-w-0 flex-col rounded-lg border border-line bg-surface">
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2">
         <h2 id="plan" tabIndex={-1} className="text-lg">Plano del recinto</h2>
-        {floors.loading ? <p role="status">Cargando plantas…</p> : floors.loadError ? <>
-          <p role="alert">No se pudieron cargar las plantas.</p>
-          <Button variant="secondary" onClick={floors.reload}>Reintentar</Button>
-        </> : !floors.data?.length ? <p className="text-sm text-muted">No hay plantas activas.</p> :
-          <select aria-label="Plantas activas" className="max-w-full sm:max-w-56" value={floor?.id ?? ''}
+        {publishedPlans.loading ? <p role="status">Cargando planos…</p> : publishedPlans.loadError ? <>
+          <p role="alert">No se pudieron cargar los planos.</p>
+          <Button variant="secondary" onClick={publishedPlans.reload}>Reintentar</Button>
+        </> : !publishedPlans.data?.length ? <p className="text-sm text-muted">No hay planos activos.</p> :
+          <select aria-label="Planos activos" className="max-w-full sm:max-w-56" value={summary?.id ?? ''}
             onChange={event => {
-              const next = floors.data?.find(f => f.id === event.target.value);
-              if (next) props.selectFloor(next);
+              const next = publishedPlans.data?.find(f => f.id === event.target.value);
+              if (next) props.selectPlan(next);
             }}>
-            {floors.data.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+            {publishedPlans.data.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>}
       </header>
       <div className="plan-grid flex min-h-52 flex-1 flex-col items-center justify-center gap-3 p-5 text-center text-muted md:min-h-[45dvh]">
-        {pending || floors.loading ? <p role="status">Cargando plano…</p> :
+        {pending || (publishedPlans.loading && !plan) ? <p role="status">Cargando plano…</p> :
           failed ? <Failure retry={retry} /> :
           plan === null ? <p>El plano ya no está publicado.</p> :
           plan ? <PublishedPlan key={plan.plan.id} {...props} data={plan} /> :
-          !floors.loadError && <p>Sin planos publicados.</p>}
+          !publishedPlans.loadError && <p>Sin planos publicados.</p>}
       </div>
       {(plan || cameraRecords.loadError) && <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm text-muted">
         {plan && <div>
           <p>{plan.plan.name}</p>
-          <button id="floor-activity" className="min-h-9 cursor-pointer text-mint hover:underline" onClick={props.showActivity}>
-            Actividad de la planta ({activity})
+          <button id="plan-activity" className="min-h-9 cursor-pointer text-mint hover:underline" onClick={props.showActivity}>
+            Actividad del plano ({activity})
           </button>
         </div>}
         {cameraRecords.loading ? <p role="status">Cargando cámaras…</p> : cameraRecords.loadError ? <>
@@ -111,7 +111,7 @@ function PublishedPlan({ markers, filters, api, data, onExpired, cameras, camera
     {markers.length > 0 && <p className="text-sm">Actividad por cámara · A alta · M media · B baja</p>}
     {markers.some(m => m.members.some(e => !matches(e, filters))) &&
       <p className="text-sm">El contador muestra coincidencias / total cuando hay casos fuera del filtro.</p>}
-    {cameraId && !located && <p className="text-sm">Selección sin posición en esta planta.</p>}
+    {cameraId && !located && <p className="text-sm">Selección sin posición en este plano.</p>}
   </>;
 }
 

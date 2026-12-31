@@ -94,10 +94,56 @@
   .directory-row strong { @apply block text-base font-semibold; }
   .directory-row small { @apply block text-sm text-muted; }
   .directory-row[aria-pressed=true] small { @apply text-content; }
-  @media (min-width: 48rem) {
-    .directory { @apply sticky top-3 max-h-[calc(100dvh-2rem)] overflow-y-auto; }
-  }
   @media (pointer: coarse) {
     .console-mode, .console-back, .ui-button { @apply min-h-11; }
   }
+}
+
+/* Let the header, navigation and filters take their natural height. */
+.app-shell, .work-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.app-shell { height: 100dvh; overflow: clip; }
+.app-shell > *, .work-page > * { flex-shrink: 0; }
+.app-shell > .work-page {
+  flex: 1;
+  overflow: auto;
+}
+.work-page > :is(.work-grid, .work-scroll) {
+  flex: 1;
+  min-height: min(10rem, 35dvh);
+}
+.work-grid { grid-template-rows: minmax(0, 1fr); }
+.work-grid > *, .work-scroll {
+  max-height: 100%;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding: 0.5rem;
+}
+.directory:has(> ul), #attention {
+  flex-direction: column;
+  max-height: 100%;
+}
+.directory:has(> ul):not(.hidden), #attention { display: flex; }
+@media (min-width: 48rem) {
+  .directory:has(> ul) { display: flex; }
+}
+.directory > ul, .case-scroll { overflow-y: auto; min-height: 4rem; }
+.directory > :not(ul), #attention > :not(.case-scroll) { flex-shrink: 0; }
+#attention { overflow-y: auto; }
+#attention > :first-child, .console-grid section[aria-labelledby="plan"] > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+.app-shell:has(#sections-toggle[aria-expanded="true"]) #principal {
+  max-height: 55dvh;
+  overflow-y: auto;
+  flex-wrap: nowrap;
+}
+html:has(dialog[open]), body:has(dialog[open]) .app-shell :is(.work-page, .work-scroll, .work-grid > *, .directory > ul, #attention, .case-scroll) {
+  overflow: hidden;
 }

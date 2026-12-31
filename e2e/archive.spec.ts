@@ -20,7 +20,7 @@ async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN', archived = false, a
   if (role === 'ROLE_GLOBAL_ADMIN') await page.route('**/api/cases/archive-candidates*',
     route => route.fulfill({ json: archived ? [] : [{ ...row, archivedAt: null }] }));
   await page.route('**/api/*/' + id + '/history', route => route.fulfill({ json: {
-    alertId: id, incidentId: null, zoneId: 'hist-123', archivedAt: archived ? archivedAt : null, entries: archived
+    alertId: id, incidentId: null, cameraId: 'removed-01', zoneId: 'hist-123', archivedAt: archived ? archivedAt : null, entries: archived
       ? [{ source: 'AUDIT', type: 'CASE_ARCHIVED', occurredAt: archivedAt, actorId: 'admin', details: {} }] : [],
   } }));
   await page.route('**/api/*/' + id + '/archive', route => {
@@ -37,11 +37,12 @@ for (const kind of ['alerts', 'incidents']) {
   test('admin archives ' + kind + ' after review and sees the audit entry', async ({ page }) => {
     await setup(page, 'ROLE_GLOBAL_ADMIN', false, kind === 'alerts');
     await page.getByText('Revisar antes de archivar').click();
+    await page.getByRole('button', { name: /Archivar caso/ }).click();
     await page.getByText('Confirmar archivo').click();
     await expect(page.getByText('Caso archivado correctamente.')).toBeVisible();
     await expect(page.getByText('Operación · Caso archivado')).toBeVisible();
     await expect(page.getByText(/Ver historial/)).toBeVisible();
-    await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Archivar caso|Confirmar archivo/ })).toHaveCount(0);
   });
 }
 
@@ -49,7 +50,7 @@ test('open incident cannot be archived', async ({ page }) => {
   await setup(page, 'ROLE_GLOBAL_ADMIN', false, false, true);
   await page.getByText('Revisar antes de archivar').click();
   await expect(page.getByText(/no se puede archivar/)).toBeVisible();
-  await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Archivar caso|Confirmar archivo/ })).toHaveCount(0);
 });
 
 test('a pending archive keeps the selected case visible until a conflict is reported', async ({ page }) => {
@@ -67,6 +68,7 @@ test('a pending archive keeps the selected case visible until a conflict is repo
   const clear = page.getByRole('button', { name: 'Limpiar filtros' });
   await review.click();
   const request = page.waitForRequest(path);
+  await page.getByRole('button', { name: /Archivar caso/ }).click();
   await page.getByRole('button', { name: 'Confirmar archivo' }).click();
   await request;
   try {
@@ -93,6 +95,7 @@ for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {
     await filters.click();
     await page.getByText(/Ver historial/).click();
     await expect(page.getByText(/Archivado el/)).toBeVisible();
+    await expect(page.getByText('Cámara histórica: removed-01')).toBeVisible();
     await expect(page.getByText('Zona histórica: hist-123')).toBeVisible();
     await expect(page.getByText('Caso archivado')).toBeVisible();
     await page.getByRole('button', { name: 'Informes' }).click();
@@ -103,7 +106,7 @@ for (const role of ['ROLE_FIELD_OFFICER', 'ROLE_MANAGER']) {
     await page.getByRole('button', { name: /Volver al listado/ }).click();
     await expect(page.getByRole('button', { name: /Ver historial/ })).toBeFocused();
     await expect(page.getByLabel(/UUID/)).toHaveCount(0);
-    await expect(page.getByText('Confirmar archivo')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Archivar caso|Confirmar archivo/ })).toHaveCount(0);
   });
 }
 

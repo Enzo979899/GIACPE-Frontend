@@ -26,7 +26,7 @@ export type HistoryEntry = {
 export interface IncidentPort extends IncidentReportPort {
   completeReport(id: string, content: string): Promise<HumanReport>;
   resolve(id: string, command: Resolution): Promise<void>;
-  history(id: string): Promise<{ zoneId?: string | null; entries: HistoryEntry[] }>;
+  history(id: string): Promise<{ cameraId: string; zoneId?: string | null; entries: HistoryEntry[] }>;
   detail(id: string): Promise<Incident>;
   officers(): Promise<FieldOfficerOption[]>;
   change(id: string, change: Change): Promise<Incident>;

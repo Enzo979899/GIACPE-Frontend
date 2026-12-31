@@ -16,9 +16,9 @@ import type { ReviewPort } from '../review/review.ts';
 import { AttentionPanel, CaseList, Overview, Detail } from '../operations/AttentionPanel.tsx';
 import { useAttention } from '../operations/useAttention.ts';
 import { keyOf, activeEntries, activeMarkers, matches, validRange, type Item, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
-import { FloorViewer } from './FloorViewer.tsx';
-import type { FloorPlansPort } from './floorPlans.ts';
-import { useFloorPlan } from './useFloorPlan.ts';
+import { PlanViewer } from './PlanViewer.tsx';
+import type { PlansPort } from './plans.ts';
+import { usePlan } from './usePlan.ts';
 
 type ConsoleProps = {
   target?: CaseTarget;
@@ -28,7 +28,7 @@ type ConsoleProps = {
   incidents: IncidentPort;
   review: ReviewPort;
   attention: AttentionPort;
-  plans: FloorPlansPort;
+  plans: PlansPort;
   cameras: CamerasPort;
   onExpired: () => void;
 };
@@ -61,8 +61,8 @@ function row(key: string, area?: Area) {
 
 export function ConsolePage({ target: noticeTarget, evidence, incidents, review, attention, central, admin, plans, cameras, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
-  const load = useCallback(async () => central ? (await plans.floors(true)).filter(f => f.enabled && f.planId) : [], [central, plans]);
-  const floors = useRecords(load, onExpired);
+  const load = useCallback(async () => central ? (await plans.list(true)).filter(p => p.enabled) : [], [central, plans]);
+  const publishedPlans = useRecords(load, onExpired);
   const loadCameras = useCallback(async () => central ? cameras.list() : [], [central, cameras]);
   const cameraRecords = useRecords(loadCameras, onExpired);
   const [view, setView] = useState<View>({ kind: 'activity' });
@@ -88,18 +88,17 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
   const selected = view.kind === 'case' ? view : view.kind === 'review' || view.kind === 'plan' ? view.origin : undefined;
   const area = view.kind === 'area' ? view : selected?.origin;
   const target = view.kind === 'plan' ? view.cameraId : area?.cameraId;
-  const { floor, plan, pending, failed, selectFloor } = useFloorPlan(plans, floors.data, target, onExpired);
+  const { summary, plan, pending, failed, selectPlan } = usePlan(plans, publishedPlans.data, target, onExpired);
   const positioned = new Set(plan?.cameras.map(position => position.targetId));
   const assigned = cameraRecords.data?.filter(camera => positioned.has(camera.id)) ?? [];
-  const floorEntries = entries.filter(e => positioned.has(e.cameraId));
+  const planEntries = entries.filter(e => positioned.has(e.cameraId));
   const related = area?.marker ? markers.find(m => m.cameraId === area.cameraId)?.members ?? []
-    : area?.cameraId ? entries.filter(e => e.cameraId === area.cameraId) : floorEntries;
+    : area?.cameraId ? entries.filter(e => e.cameraId === area.cameraId) : planEntries;
   const item = (area ? related : entries).find(e => keyOf(e) === selected?.key);
   // Only active cases depend on the live list. A saved report or review must keep its receipt.
   if (view.kind === 'case' && !item) setView(view.origin ?? { kind: 'activity' });
 
   const names = {
-    floors: Object.fromEntries((floors.data ?? []).map(f => [f.id, f.name])),
     cameras: Object.fromEntries((cameraRecords.data ?? []).map(c => [c.id, c.technicalReference])),
   };
   for (const entry of entries) names.cameras[entry.cameraId] ??= entry.cameraId;
@@ -139,8 +138,16 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
     feed.reload();
   }
 
-  return <div className="min-w-0 space-y-3">
-    <Overview feed={feed} central={central} entries={entries} filters={filters} section={section} showShortcuts={view.kind === 'activity'} navigate={navigate}
+  function refreshConsole() {
+    feed.reload();
+    if (central) {
+      publishedPlans.reload();
+      cameraRecords.reload();
+    }
+  }
+
+  return <div className="work-page min-w-0 space-y-3">
+    <Overview feed={{ ...feed, reload: refreshConsole }} central={central} entries={entries} filters={filters} section={section} showShortcuts={view.kind === 'activity'} navigate={navigate}
       shortcut={next => { setFilters(next); navigate('activity'); }}
       review={() => { setView({ kind: 'review' }); focus('#review'); }} />
     {unavailable && <p role="status">El caso del aviso ya no está disponible en tu actividad.{' '}
@@ -151,7 +158,7 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
       <Button variant="secondary" onClick={() => setClosedId(undefined)}>Entendido</Button>
     </div>}
 
-    <div className={'grid min-w-0 items-start gap-4 ' + (central ? 'md:grid-cols-[minmax(19rem,36%)_minmax(0,1fr)]' : 'mx-auto max-w-3xl')}>
+    <div className={'work-grid console-grid grid min-w-0 items-start gap-4 ' + (central ? 'md:grid-cols-[minmax(19rem,36%)_minmax(0,1fr)]' : 'mx-auto w-full max-w-3xl')}>
       <div className={'min-w-0 ' + (showQueue ? '' : central ? 'hidden md:block' : 'hidden')}>
         <AttentionPanel feed={feed} central={central} filters={reports ? {} : filters} change={setFilters}
           names={names} items={items} selected={view.kind === 'report' ? 'report' + view.id : selected?.key}
@@ -163,23 +170,23 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
           setView(selected);
           focus('#locate-case');
         }}>← Volver al caso · {item.id.slice(0, 8)}</button>}
-        <FloorViewer plan={plan} pending={pending} failed={failed} retry={() => floor && selectFloor(floor)}
+        <PlanViewer plan={plan} pending={pending} failed={failed} retry={() => summary && selectPlan(summary)}
           markers={markers} filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired}
-          cameras={assigned} cameraId={target} onCamera={showArea} floor={floor} floors={floors}
-          cameraRecords={cameraRecords} activity={floorEntries.length} showActivity={() => showArea()}
-          selectFloor={next => { setView({ kind: 'plan' }); selectFloor(next); }} />
+          cameras={assigned} cameraId={target} onCamera={showArea} summary={summary} publishedPlans={publishedPlans}
+          cameraRecords={cameraRecords} activity={planEntries.length} showActivity={() => showArea()}
+          selectPlan={next => { setView({ kind: 'plan' }); selectPlan(next); }} />
       </div>}
 
       {central && view.kind === 'area' && <section id="area" aria-labelledby="camera-activity" className="min-w-0 rounded-lg border border-line bg-surface">
         <header className="space-y-2 border-b border-line px-4 py-3">
           <button className="console-back" onClick={() => {
             setView({ kind: 'plan', cameraId: view.cameraId });
-            focus(view.marker ? '.plan-grid button[aria-pressed="true"]' : view.cameraId ? '#camera-select' : '#floor-activity', '#plan');
+            focus(view.marker ? '.plan-grid button[aria-pressed="true"]' : view.cameraId ? '#camera-select' : '#plan-activity', '#plan');
           }}>← Volver al plano</button>
           <h2 id="camera-activity" tabIndex={-1} className="text-lg">
-            {view.cameraId ? 'Actividad de la cámara' : 'Actividad de la planta'} ({related.length})
+            {view.cameraId ? 'Actividad de la cámara' : 'Actividad del plano'} ({related.length})
           </h2>
-          <p className="text-sm text-muted">{view.cameraId && (names.cameras[view.cameraId] ?? view.cameraId) + ' · '}{floor?.name}</p>
+          <p className="text-sm text-muted">{view.cameraId && (names.cameras[view.cameraId] ?? view.cameraId) + ' · '}{summary?.name}</p>
         </header>
         {view.marker && feed.markers.error && <p className="p-4 text-danger">{feed.markers.error}</p>}
         {!related.length && <p className="p-4 text-muted">Sin situaciones disponibles.</p>}
@@ -197,9 +204,9 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
             setView(view.origin ?? { kind: 'activity' });
             focus(row(view.key, view.origin), view.origin ? '#camera-activity' : '#attention');
           }
-        }}>← {view.action ? 'Volver al detalle' : view.origin ? view.origin.cameraId ? 'Volver a la cámara' : 'Volver a la planta' : 'Volver al listado'}</button>
-        <Detail item={item} names={names} now={now} floor={positioned.has(item.cameraId) ? floor?.name : undefined}
-          locate={central && !view.action && floors.data?.length ? () => {
+        }}>← {view.action ? 'Volver al detalle' : view.origin ? view.origin.cameraId ? 'Volver a la cámara' : 'Volver al plano' : 'Volver al listado'}</button>
+        <Detail item={item} names={names} now={now} planName={positioned.has(item.cameraId) ? summary?.name : undefined}
+          locate={central && !view.action && publishedPlans.data?.length ? () => {
             setView({ kind: 'plan', cameraId: item.cameraId, origin: view });
             focus('#plan');
           } : undefined} />
@@ -210,7 +217,7 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
         }}>Revisar alerta</Button>}
         {item.type === 'INCIDENT' && <>
           {central && (view.action === 'manage'
-            ? <IncidentPanel key={intervention} api={incidents} id={item.id} floors={names.floors}
+            ? <IncidentPanel key={intervention} api={incidents} id={item.id} plans={plans}
                 initialReport={item.aiReport} expire={onExpired} refresh={refreshIncident} />
             : <Button id="manage" onClick={() => {
               setView({ ...view, action: 'manage' });

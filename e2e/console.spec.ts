@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
     pendingAlerts: 0, activeIncidents: 0, pendingHumanReports: 0, pendingReports: [],
   } }));
   await page.route('**/api/map/markers', route => route.fulfill({ json: [] }));
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ json: [] }));
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: [] }));
 });
 
 test('login fits a narrow screen and supports keyboard submission', async ({ page }) => {
@@ -37,38 +37,38 @@ test('navigation marks only the current screen', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({
     json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] },
   }));
-  await page.route('**/api/floor-plans', route => route.fulfill({ json: [] }));
+  await page.route('**/api/plans?archived=true', route => route.fulfill({ json: [] }));
   await page.route('**/api/cameras**', route => route.fulfill({ json: [] }));
-  await page.route('**/api/floors', r => r.fulfill({ json: [] }));
-  await page.goto('/plantas');
+  await page.route('**/api/plans', r => r.fulfill({ json: [] }));
+  await page.goto('/planos');
   await expect(page.getByRole('link', { name: 'Zonas' })).toHaveCount(0);
   const current = page.getByRole('navigation', { name: 'Gestión de planos' }).locator('[aria-current="page"]');
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Recinto', exact: true })).toBeVisible();
-  await expect(current).toHaveText('Plantas');
-  await page.getByRole('link', { name: 'Cámaras' }).click();
+  await expect(current).toHaveText('Planos');
+  await page.getByRole('link', { name: 'Cámaras', exact: true }).click();
   await expect(current).toHaveText('Cámaras');
 });
 
-test('console shows the selected floor and its cameras alongside the plan', async ({ page }) => {
+test('console shows the selected plan and its cameras alongside the plan', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({
     json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] },
   }));
   const image = await page.screenshot();
-  const floors = [{ id: 'a', name: 'Vestíbulo', enabled: true, planId: 'pa' },
-    { id: 'b', name: 'Andén', enabled: true, planId: 'pb' }];
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ json: floors }));
+  const plans = [{ id: 'a', name: 'Vestíbulo', enabled: true },
+    { id: 'b', name: 'Andén', enabled: true }];
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: plans }));
   await page.route('**/api/cameras', route => route.fulfill({ json: [
     { id: '1', technicalReference: 'CAM-01', status: 'ACTIVE' },
   ] }));
-  for (const floor of floors) {
-    await page.route('**/api/floor-plans/' + floor.planId, route => route.fulfill({ json: {
-      plan: { id: floor.planId, floorId: floor.id, enabled: true, name: 'Plano ' + floor.name },
-      cameras: floor.id === 'a' ? [{ targetId: '1', x: 0.4, y: 0.3 }] : [],
+  for (const plan of plans) {
+    await page.route('**/api/plans/' + plan.id, route => route.fulfill({ json: {
+      plan: { id: plan.id, enabled: true, name: 'Plano ' + plan.name },
+      cameras: plan.id === 'a' ? [{ targetId: '1', x: 0.4, y: 0.3 }] : [],
     } }));
   }
-  await page.route('**/api/floor-plans/*/image', route => route.fulfill({ body: image, contentType: 'image/png' }));
+  await page.route('**/api/plans/*/image', route => route.fulfill({ body: image, contentType: 'image/png' }));
   await page.goto('/');
-  const list = page.getByRole('combobox', { name: 'Plantas activas' });
+  const list = page.getByRole('combobox', { name: 'Planos activos' });
   const plan = page.getByRole('region', { name: 'Plano del recinto' });
   const queue = page.getByRole('region', { name: /Atención activa/ });
   await expect(plan.getByLabel('Cámaras asignadas')).toContainText('CAM-01');
@@ -83,46 +83,46 @@ test('console shows the selected floor and its cameras alongside the plan', asyn
   expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBe(320);
 });
 
-test('console retries a failed floor request and handles an empty facility', async ({ page }) => {
+test('console retries a failed plan request and handles an empty facility', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({
     json: { email: 'admin@example.test', roles: ['ROLE_GLOBAL_ADMIN'] },
   }));
   await page.route('**/api/cameras', route => route.fulfill({ json: [] }));
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ status: 500 }), { times: 1 });
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ status: 500 }), { times: 1 });
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('No se pudieron cargar las plantas');
+  await expect(page.getByRole('alert')).toContainText('No se pudieron cargar los planos');
   await page.getByRole('button', { name: 'Reintentar' }).click();
   await expect(page.getByText('Sin planos publicados.')).toBeVisible();
-  await expect(page.getByText('No hay plantas activas.')).toBeVisible();
+  await expect(page.getByText('No hay planos activos.')).toBeVisible();
 });
 
-test('published plans track floor and camera selection across panels and recover from image errors', async ({ page }) => {
+test('published plans track plan and camera selection across panels and recover from image errors', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({
     json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] },
   }));
   await page.route('**/api/cameras', route => route.fulfill({ json: [
     { id: 'c', technicalReference: 'CAM-02', status: 'ACTIVE' },
   ] }));
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ json: [
-    { id: '0', name: 'Oculta', enabled: false, planId: 'p0' },
-    { id: '1', name: 'Baja', enabled: true, planId: 'p1' },
-    { id: '2', name: 'Alta', enabled: true, planId: 'p2' },
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: [
+    { id: 'p0', name: 'Oculta', enabled: false },
+    { id: 'p1', name: 'Baja', enabled: true },
+    { id: 'p2', name: 'Alta', enabled: true },
   ] }));
-  await page.route('**/api/floor-plans/*', route => {
+  await page.route('**/api/plans/*', route => {
     const id = route.request().url().split('/').pop()!;
     return route.fulfill({ json: {
-      plan: { id, name: 'Mapa ' + id, enabled: true, floorId: id.slice(1) },
+      plan: { id, name: 'Mapa ' + id, enabled: true, },
       cameras: id === 'p1' ? [{ targetId: 'c', x: 0.75, y: 0.5 }] : [],
     } });
   });
   const image = await page.screenshot();
-  await page.route('**/api/floor-plans/*/image', route => route.fulfill({ body: image, contentType: 'image/png' }));
-  await page.route('**/api/floor-plans/p1/image', route => route.fulfill({ status: 500 }), { times: 1 });
+  await page.route('**/api/plans/*/image', route => route.fulfill({ body: image, contentType: 'image/png' }));
+  await page.route('**/api/plans/p1/image', route => route.fulfill({ status: 500 }), { times: 1 });
   await page.goto('/');
   const plan = page.getByRole('region', { name: 'Plano del recinto' });
   await plan.getByText('Reintentar').click();
-  const floors = plan.getByLabel('Plantas activas');
-  await expect(floors.locator('option')).toHaveText(['Baja', 'Alta']);
+  const plans = plan.getByLabel('Planos activos');
+  await expect(plans.locator('option')).toHaveText(['Baja', 'Alta']);
   const camera = plan.getByRole('button', { name: 'Cámara CAM-02' });
   const selector = plan.getByLabel('Cámaras asignadas');
   await selector.selectOption('c');
@@ -135,32 +135,32 @@ test('published plans track floor and camera selection across panels and recover
   await expect(page.locator('#area')).toContainText('CAM-02');
   await page.getByText('Volver al plano').click();
   await expect(camera).toBeFocused();
-  await expect(floors).toHaveValue('1');
+  await expect(plans).toHaveValue('p1');
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBe(320);
   const bounds = (await plan.getByRole('img').boundingBox())!;
   const marker = (await camera.boundingBox())!;
   expect(marker.x + marker.width / 2).toBeCloseTo(bounds.x + bounds.width * 0.75, 0);
   expect(marker.y + marker.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 0);
-  await floors.selectOption('2');
+  await plans.selectOption('p2');
   await expect(plan.getByRole('img', { name: 'Mapa p2' })).toBeVisible();
   await expect(camera).toHaveCount(0);
   await expect(selector).toHaveCount(0);
 });
 
-test('console never requests the image of a plan withdrawn after listing floors', async ({ page }) => {
+test('console never requests the image of a plan withdrawn after listing plans', async ({ page }) => {
   await page.route('**/api/auth/me', route => route.fulfill({
     json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] },
   }));
   await page.route('**/api/cameras', route => route.fulfill({ json: [] }));
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ json: [
-    { id: '1', name: 'Baja', enabled: true, planId: 'old' },
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: [
+    { id: 'old', name: 'Baja', enabled: true },
   ] }));
-  await page.route('**/api/floor-plans/old', route => route.fulfill({ json: {
-    plan: { id: 'old', name: 'Anterior', enabled: false, floorId: null }, cameras: [],
+  await page.route('**/api/plans/old', route => route.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', enabled: false }, cameras: [],
   } }));
   let requested = false;
-  await page.route('**/api/floor-plans/old/image', route => {
+  await page.route('**/api/plans/old/image', route => {
     requested = true;
     return route.abort();
   });
@@ -194,6 +194,7 @@ test('restores a signed-in session and clears it after protected logout', async 
   await expect(page.getByText(/officer@example.test/)).toBeVisible();
   await expect(page.getByText('Menú', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByText('Sesión cerrada.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Contraseña')).toBeVisible();
