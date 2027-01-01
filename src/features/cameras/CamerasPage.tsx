@@ -4,17 +4,14 @@ import { Button } from '../../shared/ui/Button.tsx';
 import { Field } from '../../shared/ui/Field.tsx';
 import { Panel } from '../../shared/ui/Panel.tsx';
 import { useCallback, useState } from 'react';
-import type { FormEvent } from 'react';
 import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
-import type { Camera, CameraInput, CamerasPort } from './cameras.ts';
-import type { FloorPlansPort } from '../console/floorPlans.ts';
+import type { Camera, CamerasPort } from './cameras.ts';
+import type { PlansPort } from '../console/plans.ts';
 import { useRecords } from '../../shared/useRecords.ts';
-
-const emptyInput: CameraInput = { technicalReference: '', status: 'ACTIVE' };
 
 export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positionsRevision }: {
   api: CamerasPort; canEdit: boolean; onExpired: () => void;
-  scope?: { id: string; enabled: boolean; plans: FloorPlansPort };
+  scope?: { id: string; enabled: boolean; plans: PlansPort };
   positionsRevision?: number;
   onChanged?: () => void;
 }) {
@@ -36,10 +33,8 @@ export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positio
     setSeenPositions(positionsRevision);
     records.reload();
   }
-  const [input, setInput] = useState<CameraInput>(emptyInput);
   const [videoCamera, setVideoCamera] = useState<Camera>();
   const [reference, setReference] = useState('');
-  const valid = Boolean(input.technicalReference.trim()) && input.technicalReference.length <= 255;
   const tracking = 'La cámara tiene un seguimiento de detección activo. Espera a que termine.';
 
   function replace(cameras: Camera[], saved: Camera) {
@@ -55,33 +50,10 @@ export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positio
     }
   }
 
-  async function archive(camera: Camera) {
-    if (await records.save(() => api.archive(camera.id), data => data, 'Cámara archivada.', tracking)) {
-      if (detailId) setParams(status ? { estado: status } : {}, { replace: true });
-      records.reload();
-    }
-  }
-
   async function remove(camera: Camera) {
     if (await records.save(() => api.delete(camera.id), data => data.filter(item => item.id !== camera.id),
-      'Cámara eliminada.', 'Desactiva la cámara y los planos que la usan antes de eliminarla. Si tiene historial operativo, puedes archivarla.')) {
+      'Cámara eliminada.', 'Desactiva la cámara y los planos que la usan. Finaliza el seguimiento y las demás operaciones activas antes de eliminarla.')) {
       if (!scope && detailId) setParams(status ? { estado: status } : {}, { replace: true });
-      onChanged?.();
-    }
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!planId || !plans || !valid || records.busy) return;
-    const payload = { ...input, technicalReference: input.technicalReference.trim() };
-    if (await records.save(
-      () => plans.createCamera(planId, payload),
-      data => data,
-      'Cámara creada en el centro del plano. Puedes moverla en el editor de posiciones.',
-      'La referencia técnica ya existe.',
-    )) {
-      setInput(emptyInput);
-      records.reload();
       onChanged?.();
     }
   }
@@ -112,7 +84,7 @@ export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positio
       setVideoCamera(undefined);
       setParams({ ...(next && { estado: next }), ...(id && { camara: id }) }, { replace: true });
     }
-    return <div className="space-y-4">
+    return <div className="work-page space-y-4">
       <WorkspaceHeader title="Cámaras" disabled={disabled} refresh={records.reload} />
       {feedback}
       {!records.loadError && records.data && <>
@@ -149,7 +121,6 @@ export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positio
                 setVideoCamera(current);
                 setReference(current.videoReference ?? '');
               }} aria-label={'Configurar vídeo de ' + current.technicalReference}>Configurar vídeo</Button>
-              <ArchiveButton label={'cámara ' + current.technicalReference} disabled={disabled} onConfirm={() => archive(current)} />
               <ArchiveButton action="delete" label={'cámara ' + current.technicalReference} disabled={disabled}
                 blocked={current.status === 'ACTIVE' ? 'Desactiva la cámara antes de eliminarla.' : undefined}
                 onConfirm={() => remove(current)} />
@@ -205,23 +176,6 @@ export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positio
               </li>
             ))}
           </ul>
-
-          {canEdit && <>
-            <h3>Nueva cámara</h3>
-            <form className="compact-form" onSubmit={submit}>
-              <Field label="Referencia técnica">
-                <input value={input.technicalReference} onChange={(event) => setInput({ ...input, technicalReference: event.target.value })} required maxLength={255} disabled={records.busy} />
-              </Field>
-              <Field label="Estado">
-                <select value={input.status} disabled={records.busy} onChange={event =>
-                  setInput({ ...input, status: event.target.value === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE' })}>
-                  <option value="ACTIVE">Activa</option>
-                  <option value="INACTIVE">Inactiva</option>
-                </select>
-              </Field>
-              <Button type="submit" disabled={records.busy || !valid}>Crear cámara</Button>
-            </form>
-          </>}
         </>
       )}
     </Panel>

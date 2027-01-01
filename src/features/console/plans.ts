@@ -1,7 +1,9 @@
-export type Floor = { id: string; name: string; enabled: boolean; planId: string | null };
+import type { CameraInput } from '../cameras/cameras.ts';
+
 export type Position = { targetId: string; x: number; y: number };
+export type PlanSummary = { id: string; name: string; enabled: boolean };
 export type Plan = {
-  plan: { id: string; name: string; enabled: boolean; floorId: string | null };
+  plan: PlanSummary;
   cameras: Position[];
 };
 
@@ -12,22 +14,23 @@ export function relativePoint(clientX: number, clientY: number, bounds: Pick<DOM
   return { x: fraction(clientX - bounds.left, bounds.width), y: fraction(clientY - bounds.top, bounds.height) };
 }
 
-export interface FloorPlansPort {
-  createCamera(planId: string, input: import('../cameras/cameras.ts').CameraInput): Promise<Position>;
-  archived(): Promise<Plan['plan'][]>;
+export interface PlansPort {
+  createCamera(planId: string, input: CameraInput): Promise<Position>;
+  archived(): Promise<PlanSummary[]>;
   restore(id: string): Promise<void>;
   savePosition(planId: string, position: Position): Promise<Position>;
   removePosition(planId: string, cameraId: string): Promise<void>;
-  deactivate(floorId: string): Promise<void>;
-  deleteFloor(id: string): Promise<void>;
+  deactivate(planId: string): Promise<void>;
   archivePlan(id: string): Promise<void>;
-  list(): Promise<Plan['plan'][]>;
-  createFloor(name: string): Promise<Floor>;
-  upload(name: string, image: File): Promise<Plan['plan']>;
-  publish(floorId: string, planId: string, positionsReviewed: boolean): Promise<Floor>;
-  floors(activeOnly?: boolean): Promise<Floor[]>;
+  activate(id: string): Promise<PlanSummary>;
+  list(activeOnly?: boolean): Promise<PlanSummary[]>;
+  upload(name: string, image: File): Promise<PlanSummary>;
   details(id: string): Promise<Plan>;
   image(id: string): Promise<Blob>;
+}
+
+export function exceedsPixelLimit(width: number, height: number) {
+  return width * height > 25_000_000;
 }
 
 export function imageError(file: Pick<File, 'type' | 'size'>) {

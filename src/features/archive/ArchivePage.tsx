@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { Button } from '../../shared/ui/Button.tsx';
 import { EmptyState, MasterDetail, SummaryFilters, WorkspaceHeader } from '../../shared/ui/Workspace.tsx';
 import type { CaseTarget } from '../notifications/notifications.ts';
@@ -97,7 +98,7 @@ export function ArchivePage({ central, target, ...props }: Props & { central: bo
   }
   const filterLabels: Record<string, string> = { ...types, ...statuses, ...priorities };
   const applied = Object.entries(filters).filter(([, value]) => value.trim());
-  return <div className="space-y-4">
+  return <div className="work-page space-y-4">
     <div className={selected && !records.loadError ? 'hidden space-y-3 md:block' : 'space-y-3'}>
       <WorkspaceHeader title="Archivo de casos" disabled={archiving || records.loading} refresh={records.reload}>
         <Button variant="secondary" aria-expanded={expanded} disabled={archiving} onClick={() => { expand(!expanded); setInvalid(false); }}>
@@ -118,7 +119,7 @@ export function ArchivePage({ central, target, ...props }: Props & { central: bo
           </button>;
         })}
       </div>}
-      {expanded && <form key={JSON.stringify(filters)} className="grid gap-3 rounded-lg border border-line bg-surface p-4 text-sm sm:grid-cols-2 lg:grid-cols-3" onSubmit={event => {
+      {expanded && <form key={JSON.stringify(filters)} className="grid max-h-[35dvh] gap-3 overflow-y-auto rounded-lg border border-line bg-surface p-4 text-sm sm:grid-cols-2 lg:grid-cols-3" onSubmit={event => {
         event.preventDefault();
         applyFilters(Object.fromEntries(new FormData(event.currentTarget)) as ArchiveFilters);
       }} onReset={() => { setScope(''); applyFilters({}); }}>
@@ -196,13 +197,13 @@ function CasePanel({ api, reports, evidence, kind, canArchive, canDelete, id, ro
       {data.history.archivedAt ? <p className="text-mint">Archivado el {new Date(data.history.archivedAt).toLocaleString('es-ES')}</p>
         : canArchive && data.allowed ? <>
           <p>El caso dejará de aparecer en las listas ordinarias. Se conservarán el historial y sus referencias.</p>
-          <Button className="justify-self-end" disabled={busy} onClick={confirmArchive}>Confirmar archivo</Button>
+          <ArchiveButton label={'caso ' + id} disabled={busy} onConfirm={confirmArchive} />
         </> : <p>Este caso no se puede archivar.</p>}
       {kind === 'incidents' && <SummaryFilters label="Secciones del expediente" value={tab} onChange={setTab} options={[
         { id: 'history', label: 'Historial' },
         { id: 'reports', label: 'Informes' }, { id: 'media', label: 'Evidencias' },
       ]} />}
-      {tab === 'history' && <HistoryEntries zoneId={data.history.zoneId} entries={data.history.entries} />}
+      {tab === 'history' && <HistoryEntries cameraId={data.history.cameraId} zoneId={data.history.zoneId} entries={data.history.entries} />}
       {kind === 'incidents' && tab === 'reports' && <IncidentDocuments id={id} api={reports} expire={expire} canDelete={canDelete} />}
       {kind === 'incidents' && tab === 'media' && <EvidencePanel api={evidence} source="incidents" id={id} expire={expire} canDelete={canDelete} initialOpen />}
     </>}
