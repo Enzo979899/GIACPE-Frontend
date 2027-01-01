@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { HttpError } from '../../shared/errors.ts';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
-import { Field } from '../../shared/ui/Field.tsx';
+import { Field, FileField } from '../../shared/ui/Field.tsx';
 import { EmptyState, MasterDetail, StatusBadge, SummaryFilters, WorkspaceHeader } from '../../shared/ui/Workspace.tsx';
 import type { CamerasPort } from '../cameras/cameras.ts';
 import type { AnalysisJob, VideoAnalysisPort } from './videoAnalysis.ts';
@@ -83,7 +83,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
     }
   }
 
-  return <div className="space-y-4">
+  return <div className="work-page space-y-4">
     <WorkspaceHeader title="Análisis de vídeo" refresh={reload} disabled={jobs.loading || busy}>
       {canUpload && <Button variant={upload ? 'secondary' : 'primary'} disabled={busy}
         aria-expanded={upload} onClick={() => {
@@ -94,7 +94,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
     {records.loading && <p role="status">Cargando cámaras…</p>}
     {records.loadError && <p role="alert">No se pudieron cargar las cámaras. <Button variant="secondary" onClick={records.reload}>Reintentar</Button></p>}
     {error && <p role="alert">{error}</p>}
-    {upload && canUpload && !records.loading && !records.loadError && <form className="grid gap-4 rounded-lg border border-line bg-surface p-4 lg:grid-cols-[1fr_1fr_auto] lg:items-end" onSubmit={event => { event.preventDefault(); void submit(); }}>
+    {upload && canUpload && !records.loading && !records.loadError && <form className="max-h-[30dvh] overflow-auto grid gap-4 rounded-lg border border-line bg-surface p-4 lg:grid-cols-[1fr_1fr_auto] lg:items-end" onSubmit={event => { event.preventDefault(); void submit(); }}>
       <p className="text-sm text-muted lg:col-span-full">{activeCameras.length ? 'Selecciona la cámara de origen y un vídeo MP4 de hasta 1 GB.' : 'No hay cámaras activas disponibles.'}</p>
       <Field label="Cámara de origen">
         <select value={cameraId} disabled={busy} onChange={event => setCameraId(event.target.value)} required>
@@ -104,10 +104,8 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
           ))}
         </select>
       </Field>
-      <Field label="Vídeo MP4">
-        <input type="file" accept="video/mp4,.mp4" disabled={busy} required
-          onChange={event => setVideo(event.target.files?.[0])} />
-      </Field>
+      <FileField label="Vídeo MP4"
+        accept="video/mp4,.mp4" disabled={busy} onSelect={setVideo} />
       <Button type="submit" disabled={busy || !cameraId || !video}>{busy ? 'Enviando…' : 'Enviar a análisis'}</Button>
     </form>}
     <SummaryFilters label="Filtrar trabajos" value={scope} onChange={value => { filter(value); select(''); }}

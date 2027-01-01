@@ -16,8 +16,8 @@ function title(item: Item) {
     : 'Informe · ' + item.incidentId.slice(0, 8);
 }
 
-export function Detail({ item, names, now, floor, locate }: {
-  item: Entry; names: PlaceNames; now: number; floor?: string; locate?: () => void;
+export function Detail({ item, names, now, planName, locate }: {
+  item: Entry; names: PlaceNames; now: number; planName?: string; locate?: () => void;
 }) {
   return <section aria-label="Detalle operativo" className="space-y-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -26,7 +26,7 @@ export function Detail({ item, names, now, floor, locate }: {
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <p className="font-semibold">{place(item, names)}{floor && ' · ' + floor}</p>
+        <p className="font-semibold">{place(item, names)}{planName && ' · ' + planName}</p>
         <p className="text-muted">{states[item.status] ?? 'Sin estado'} · {elapsed(item.detectedAt, now)} · {new Date(item.detectedAt).toLocaleString('es-ES')}</p>
       </div>
       {locate && <button id="locate-case" className="min-h-10 cursor-pointer text-mint hover:underline" onClick={locate}>Ver en plano</button>}
@@ -192,7 +192,7 @@ export function AttentionPanel({ feed, central, filters, change, names, items, s
       : !source.data ? <p className="p-4">{source.error ?? 'Cargando datos…'}</p> : !items.length ?
         <p className="p-4 text-muted">{reports ? 'Sin informes pendientes.' : feed.list.data?.length
           ? 'Sin resultados para estos filtros.' : 'Sin actividad pendiente.'}</p> :
-        <div className="md:max-h-[60dvh] md:overflow-auto">
+        <div className="case-scroll">
           <CaseList items={items} names={names} now={source.updated ?? 0} selected={selected} pick={pick} central={central} />
         </div>}
   </section>;

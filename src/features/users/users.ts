@@ -13,11 +13,11 @@ export interface UsersPort {
   renew(id: string): Promise<Invitation>;
 }
 
-export type FieldOfficerOption = { id: string; name: string; floorId: string | null };
+export type FieldOfficerOption = { id: string; name: string; planId: string | null };
 
-export interface FloorAssignmentsPort {
+export interface PlanAssignmentsPort {
   listOfficers(): Promise<FieldOfficerOption[]>;
   get(officerId: string): Promise<string | null>;
-  assign(officerId: string, floorId: string): Promise<void>;
+  assign(officerId: string, planId: string): Promise<void>;
   remove(officerId: string): Promise<void>;
 }

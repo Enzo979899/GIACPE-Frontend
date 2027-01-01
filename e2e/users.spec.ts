@@ -105,7 +105,7 @@ test('administrator enrolls an account, renews and copies the Spring invitation,
 });
 
 for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
-  test(`${role} consults, assigns, changes and removes a floor assignment`, async ({ page }) => {
+  test(`${role} consults, assigns, changes and removes a plan assignment`, async ({ page }) => {
     await page.route('**/api/auth/me', (route) => route.fulfill({
       json: { email: 'account@example.test', roles: [`ROLE_${role}`] },
     }));
@@ -115,42 +115,42 @@ for (const role of ['GLOBAL_ADMIN', 'MANAGER']) {
       return route.fulfill({ json: [{ ...officer, activationStatus: 'ACTIVATED', enabled: true }] });
     });
     await page.route('**/api/users/field-officers', (route) => route.fulfill({
-      json: [{ id: officerId, name: officer.name, floorId: null }],
+      json: [{ id: officerId, name: officer.name, planId: null }],
     }));
-    await page.route('**/api/floors', (route) => route.fulfill({ json: [
+    await page.route('**/api/plans', (route) => route.fulfill({ json: [
       { id: 'north', name: 'Norte', enabled: true },
       { id: 'south', name: 'Sur', enabled: true },
     ] }));
-    for (const path of ['floors?activeOnly=true', 'cameras', 'dashboard/active-attention', 'map/markers']) {
+    for (const path of ['plans?activeOnly=true', 'cameras', 'dashboard/active-attention', 'map/markers']) {
       await page.route('**/api/' + path, route => route.fulfill({ json: [] }));
     }
     await page.route('**/api/dashboard/summary', route => route.fulfill({
       json: { pendingAlerts: 0, activeIncidents: 0, pendingHumanReports: 0, pendingReports: [] },
     }));
-    let floorId: string | null = null;
-    await page.route(`**/api/users/${officerId}/floor`, (route) => {
+    let planId: string | null = null;
+    await page.route(`**/api/users/${officerId}/plan`, (route) => {
       const request = route.request();
-      if (request.method() === 'GET') return route.fulfill({ json: { floorId } });
+      if (request.method() === 'GET') return route.fulfill({ json: { planId } });
       expect(request.headers()['x-csrf-token']).toBe('test-token');
-      if (request.method() === 'PUT') floorId = request.postDataJSON().floorId;
+      if (request.method() === 'PUT') planId = request.postDataJSON().planId;
       else {
         expect(request.method()).toBe('DELETE');
-        floorId = null;
+        planId = null;
       }
       return route.fulfill({ status: 204 });
     });
 
     await page.goto('/asignaciones');
-    await page.getByRole('button', { name: /Ana Ruiz.*Sin planta/ }).click();
-    await expect(page.getByText('Asignación actual: Sin planta')).toBeVisible();
-    await page.getByLabel('Nueva planta').selectOption('north');
-    await page.getByRole('button', { name: 'Asignar planta' }).click();
+    await page.getByRole('button', { name: /Ana Ruiz.*Sin plano/ }).click();
+    await expect(page.getByText('Asignación actual: Sin plano')).toBeVisible();
+    await page.getByLabel('Nuevo plano').selectOption('north');
+    await page.getByRole('button', { name: 'Asignar plano' }).click();
     await expect(page.getByText('Asignación actual: Norte')).toBeVisible();
-    await page.getByLabel('Nueva planta').selectOption('south');
-    await page.getByRole('button', { name: 'Cambiar planta' }).click();
+    await page.getByLabel('Nuevo plano').selectOption('south');
+    await page.getByRole('button', { name: 'Cambiar plano' }).click();
     await expect(page.getByText('Asignación actual: Sur')).toBeVisible();
-    await page.getByRole('button', { name: 'Retirar planta' }).click();
-    await expect(page.getByText('Asignación actual: Sin planta')).toBeVisible();
+    await page.getByRole('button', { name: 'Retirar plano' }).click();
+    await expect(page.getByText('Asignación actual: Sin plano')).toBeVisible();
     if (role === 'MANAGER') {
       await page.goto('/usuarios');
       await expect(page).toHaveURL('/');

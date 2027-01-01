@@ -99,3 +99,19 @@ test('opens archived targets through the authorized list and rejects stale links
     await expect(page.getByText(ready ? /Archivado el/ : /no está disponible en tu archivo/)).toBeVisible();
   }
 });
+
+test('closing a long inbox restores focus without activating the page', async ({ page }) => {
+  await page.route(inbox, route => route.fulfill({ json: Array.from({ length: 40 }, (_, i) =>
+    ({ ...notice, id: String(i), description: 'Aviso ' + i, readStatus: 'READ' })) }));
+  await page.goto('/');
+  const opener = page.getByRole('button', { name: /Notificaciones/ });
+  await opener.click();
+  const dialog = page.getByRole('dialog');
+  const end = dialog.getByText('Aviso 39');
+  await end.scrollIntoViewIfNeeded();
+  await expect(end).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeInViewport();
+  await page.mouse.click(4, 4);
+  await expect(opener).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+});

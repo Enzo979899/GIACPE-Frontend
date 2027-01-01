@@ -1,28 +1,40 @@
 import { expect, test, type Page } from './mockApi.ts';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
-const plan = { name: 'Nuevo', id: 'new', floorId: null, enabled: false };
+const plan = { name: 'Nuevo', id: 'new', enabled: false };
 
 async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN') {
   await page.route('**/api/notifications', r => r.fulfill({ json: [] }));
   await page.route('**/api/auth/me', r => r.fulfill({ json: { email: 'admin@example.test', roles: [role] } }));
   await page.route('**/api/auth/csrf', r => r.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
-  await page.route('**/api/floors', r => r.fulfill({ json: [
-    { id: 'a', name: 'Baja', planId: 'old', enabled: true },
-    { id: 'b', name: 'Alta', planId: null, enabled: false },
-  ] }));
-  await page.route('**/api/floor-plans?archived=true', r => r.fulfill({ json: [] }));
-  await page.route('**/api/floor-plans', r => {
-    if (r.request().method() === 'GET') return r.fulfill({ json: [plan, { id: 'old', name: 'Anterior', floorId: 'a', enabled: true }] });
+  let published = false;
+  let uploaded = false;
+  const old = { id: 'old', name: 'Anterior', enabled: true };
+  await page.route('**/api/plans/new/activation', r => {
+    expect(r.request().method()).toBe('PUT');
+    expect(r.request().headers()['x-csrf']).toBe('test');
+    expect(r.request().postData()).toBeNull();
+    published = true;
+    return r.fulfill({ json: { ...plan, enabled: true } });
+  });
+  await page.route('**/api/plans/old', r => r.fulfill({ json: { plan: old, cameras: [] } }));
+  await page.route('**/api/plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/plans?archived=true', r => r.fulfill({ json: [] }));
+  await page.route('**/api/plans', r => {
+    if (r.request().method() === 'GET') {
+      const current = { ...plan, enabled: published };
+      return r.fulfill({ json: uploaded ? [old, current] : [current, old] });
+    }
+    uploaded = true;
     expect(r.request().headers()['x-csrf']).toBe('test');
     expect(r.request().headers()['content-type']).toContain('multipart/form-data');
     expect(r.request().postDataBuffer()?.toString()).toContain('name="image"; filename="plano.png"');
     return r.fulfill({ status: 201, json: plan });
   });
-  await page.route('**/api/floor-plans/new', r => r.fulfill({ json: {
-    plan, cameras: [{ targetId: 'C1', x: 0.3, y: 0.5 }],
+  await page.route('**/api/plans/new', r => r.fulfill({ json: {
+    plan: { ...plan, enabled: published }, cameras: [{ targetId: 'C1', x: 0.3, y: 0.5 }],
   } }));
-  await page.route('**/api/floor-plans/new/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/plans/new/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
   await page.route('**/api/cameras', r => r.fulfill({ json: [] }));
   await page.goto('/planos');
 }
@@ -30,14 +42,11 @@ async function setup(page: Page, role = 'ROLE_GLOBAL_ADMIN') {
 test('upload and first publication on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await setup(page);
-  await page.route('**/api/floors/b/plan', r => {
-    expect(r.request().method()).toBe('PUT');
-    expect(r.request().headers()['x-csrf']).toBe('test');
-    expect(r.request().postDataJSON()).toEqual({ planId: 'new', positionsReviewed: false });
-    return r.fulfill({ json: { id: 'b', planId: 'new' } });
-  });
-  await page.getByRole('button', { name: 'Cargar o asignar plano' }).click();
-  const upload = page.getByRole('button', { name: 'Cargar plano' });
+  await page.getByRole('button', { name: 'Cargar plano' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByText('Seleccionar archivo')).toBeVisible();
+  const upload = dialog.getByRole('button', { name: 'Cargar plano' });
   await expect(upload).toBeDisabled();
   await page.getByLabel('Nombre del plano').fill('Nuevo');
   await expect(upload).toBeDisabled();
@@ -45,59 +54,67 @@ test('upload and first publication on mobile', async ({ page }) => {
   await expect(upload).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText('vacío');
   await page.getByLabel(/Imagen PNG/).setInputFiles({ name: 'plano.png', mimeType: 'image/png', buffer: png });
+  await expect(dialog.getByText('plano.png')).toBeVisible();
   await page.getByLabel('Nombre del plano').fill('   ');
   await expect(upload).toBeDisabled();
   await page.getByLabel('Nombre del plano').fill('Nuevo');
   await upload.click();
   await expect(page.getByText('Plano cargado sin publicar.')).toBeVisible();
-  await page.getByLabel('Planta de destino').selectOption('b');
-  await page.getByText('Publicar plano').click();
-  await expect(page.getByText('Plano publicado en Alta.')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByAltText('Nuevo')).toBeVisible();
+  await page.getByText('Revisar y asignar plano').click();
+  await expect(dialog.getByRole('combobox')).toHaveValue('new');
+  await dialog.getByText('Publicar plano').click();
+  await expect(page.getByText('Plano publicado.')).toBeVisible();
+  await page.getByText('Volver a planos').click();
+  await expect(page.getByRole('button', { name: 'Publicados 2' })).toBeVisible();
 });
 
-test('replacement requires fresh review and reports conflicts', async ({ page }) => {
+test('review reports activation conflicts and keeps both plans available', async ({ page }) => {
   await setup(page);
-  await page.route('**/api/floors/a/plan', r => {
-    expect(r.request().postDataJSON()).toEqual({ planId: 'new', positionsReviewed: true });
-    return r.fulfill({ status: 409 });
-  });
-  await page.getByRole('button', { name: 'Cargar o asignar plano' }).click();
-  const floor = page.getByLabel('Planta de destino');
-  await floor.selectOption('a');
-  await page.getByLabel('Plano sin asignar').selectOption('new');
-  await expect(page.getByText(/Cámara C1/)).toBeVisible();
-  const button = page.getByText('Sustituir plano');
-  await expect(button).toBeDisabled();
-  await page.getByRole('checkbox').check();
-  await floor.selectOption('b');
-  await floor.selectOption('a');
-  await expect(button).toBeDisabled();
-  await page.getByRole('checkbox').check();
-  await button.click();
-  await expect(page.getByText(/Conflicto al guardar/)).toBeVisible();
-  await expect(button).toBeDisabled();
+  await page.route('**/api/plans/new/activation', r => r.fulfill({ status: 409, json: {
+    detail: 'A camera is already positioned on another enabled plan',
+  } }));
+  await page.getByText('Revisar y asignar plano').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Cámara C1/)).toBeVisible();
+  await dialog.getByText('Publicar plano').click();
+  await expect(dialog.getByRole('alert')).toContainText('otro plano activo');
+  await dialog.getByRole('combobox').selectOption('old');
+  await expect(dialog.getByText('Publicado')).toBeVisible();
+  await expect(dialog.getByText('Publicar plano')).toHaveCount(0);
 });
 
 test('manager can preview plans without administration controls', async ({ page }) => {
   await setup(page, 'ROLE_MANAGER');
-  await page.getByRole('button', { name: /Nuevo.*Sin asignar/ }).click();
+  await page.getByRole('button', { name: /Nuevo.*Sin publicar/ }).click();
   await expect(page.getByAltText('Nuevo')).toBeVisible();
   await expect(page.getByRole('button', { name: /Activar|Archivar|Cargar plano|Editar posiciones|Publicar/ })).toHaveCount(0);
 });
 
-test('reviewed replacement publishes the selected plan', async ({ page }) => {
-  await setup(page);
-  await page.getByRole('button', { name: 'Cargar o asignar plano' }).click();
-  await page.route('**/api/floors/a/plan', r => {
-    expect(r.request().postDataJSON()).toEqual({ planId: 'new', positionsReviewed: true });
-    return r.fulfill({ json: { id: 'a', planId: 'new' } });
+test('review proposes a plan without assigning it automatically', async ({ page }) => {
+  await setup(page, 'ROLE_MANAGER');
+  await page.route('**/api/users/field-officers', r => r.fulfill({ json: [
+    { id: 'one', name: 'Ada', planId: 'old' }, { id: 'two', name: 'Alex', planId: null },
+  ] }));
+  let changes = 0;
+  await page.route('**/api/users/two/plan', r => {
+    expect(r.request().postDataJSON()).toEqual({ planId: 'new' });
+    changes++;
+    return r.fulfill({ status: 204 });
   });
-  await page.getByLabel('Planta de destino').selectOption('a');
-  await page.getByLabel('Plano sin asignar').selectOption('new');
-  await page.getByRole('checkbox').check();
-  await page.getByText('Sustituir plano').click();
-  await expect(page.getByText('Plano publicado en Baja.')).toBeVisible();
-  await expect(page.getByText('Sustituir plano')).toHaveCount(0);
+  await page.getByText('Revisar y asignar plano').click();
+  await expect(page.getByRole('dialog').getByText('Publicar plano')).toHaveCount(0);
+  await page.getByText('Asignar a un efectivo').click();
+  await expect(page).toHaveURL(/asignaciones\?asignar=new$/);
+  await page.getByRole('button', { name: /Alex/ }).click();
+  await expect(page.getByLabel('Nuevo plano')).toHaveValue('new');
+  await expect(page.getByLabel('Nuevo plano')).toContainText('Nuevo (sin publicar)');
+  expect(changes).toBe(0);
+  await page.getByRole('button', { name: 'Asignar plano' }).click();
+  await expect(page.getByText('Asignación actual: Nuevo')).toBeVisible();
+  await expect(page.getByText('Cambiar plano')).toBeDisabled();
+  expect(changes).toBe(1);
 });
 
 async function openEditor(page: Page, name = 'Nuevo') {
@@ -113,7 +130,7 @@ async function edit(page: Page, name = 'Nuevo') {
 
 test('repositions a camera proportionally across desktop and mobile', async ({ page }) => {
   await edit(page);
-  await page.route('**/api/floor-plans/new/cameras/C1', r => {
+  await page.route('**/api/plans/new/cameras/C1', r => {
     const { x, y } = r.request().postDataJSON();
     expect(r.request().method()).toBe('PUT');
     expect(r.request().headers()['x-csrf']).toBe('test');
@@ -143,7 +160,7 @@ test('repositions a camera proportionally across desktop and mobile', async ({ p
 
 test('removes a camera position from an unpublished plan', async ({ page }) => {
   await edit(page);
-  await page.route('**/api/floor-plans/new/cameras/C1', route => {
+  await page.route('**/api/plans/new/cameras/C1', route => {
     expect(route.request().method()).toBe('DELETE');
     expect(route.request().headers()['x-csrf']).toBe('test');
     return route.fulfill({ status: 204 });
@@ -157,11 +174,11 @@ test('removes a camera position from an unpublished plan', async ({ page }) => {
 });
 
 test('places a camera on a published plan at the inclusive limits', async ({ page }) => {
-  await page.route('**/api/floor-plans/old', r => r.fulfill({ json: {
-    plan: { id: 'old', name: 'Anterior', floorId: 'a', enabled: true }, cameras: [],
+  await page.route('**/api/plans/old', r => r.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', enabled: true }, cameras: [],
   } }));
-  await page.route('**/api/floor-plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
-  await page.route('**/api/floor-plans/old/cameras/C1', r => {
+  await page.route('**/api/plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/plans/old/cameras/C1', r => {
     expect(r.request().postDataJSON()).toEqual({ x: 0, y: 1 });
     return r.fulfill({ json: { targetId: 'C1', x: 0, y: 1 } });
   });
@@ -175,62 +192,61 @@ test('places a camera on a published plan at the inclusive limits', async ({ pag
   await expect(page.getByText('Posición guardada · Cámara Entrada')).toBeVisible();
 });
 
-test('keeps unsaved coordinates after a conflict and resets publication review', async ({ page }) => {
+test('keeps unsaved coordinates after a conflict and reopens review independently', async ({ page }) => {
   await edit(page);
-  await page.route('**/api/floor-plans/new/cameras/C1', r => r.fulfill({ status: 409 }));
+  await page.route('**/api/plans/new/cameras/C1', r => r.fulfill({ status: 409 }));
   await page.getByRole('combobox', { name: 'Cámara', exact: true }).selectOption({ label: 'Cámara Entrada' });
   await page.getByLabel('X horizontal').fill('52.5');
   await page.getByText('Guardar posición').click();
   await expect(page.getByText(/Conflicto de posición/)).toBeVisible();
   await expect(page.getByLabel('X horizontal')).toHaveValue('52.5');
   await page.getByText('Volver a planos').click();
-  await page.getByRole('button', { name: 'Cargar o asignar plano' }).click();
-  await page.getByLabel('Planta de destino').selectOption('a');
-  await page.getByLabel('Plano sin asignar').selectOption('new');
-  await page.getByRole('checkbox').check();
+  await page.getByText('Revisar y asignar plano').click();
+  await page.getByRole('dialog').getByRole('combobox').selectOption('old');
+  await page.keyboard.press('Escape');
   await openEditor(page);
   await page.getByText('Volver a planos').click();
-  await expect(page.getByRole('checkbox')).not.toBeChecked();
-  await expect(page.getByText('Sustituir plano')).toBeDisabled();
+  await page.getByText('Revisar y asignar plano').click();
+  await expect(page.getByRole('dialog').getByRole('combobox')).toHaveValue('new');
 });
 
-test('recovers an archived plan and opens reassignment', async ({ page }) => {
+test('recovers an archived plan with its positions', async ({ page }) => {
   await setup(page);
-  await page.route('**/api/floor-plans?archived=true', r => r.fulfill({ json: [plan] }));
-  await page.route('**/api/floor-plans/new/restoration', r => {
+  await page.route('**/api/plans?archived=true', r => r.fulfill({ json: [plan] }));
+  await page.route('**/api/plans/new/restoration', r => {
     expect(r.request().method()).toBe('PUT');
     return r.fulfill({ status: 204 });
   });
   await page.getByRole('button', { name: 'Actualizar datos' }).click();
   await page.getByRole('button', { name: /Archivados 1/ }).click();
-  await page.getByRole('button', { name: 'Recuperar para reasignar' }).click();
-  await expect(page.getByLabel('Plano sin asignar')).toHaveValue('new');
-  await page.getByLabel('Planta de destino').selectOption('b');
-  await expect(page.getByRole('button', { name: 'Publicar plano' })).toBeVisible();
+  await page.getByRole('button', { name: 'Recuperar plano' }).click();
+  await expect(page.getByText('Plano recuperado.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cámara C1', exact: true })).toBeVisible();
+  await expect(page.getByText('Activar plano')).toBeVisible();
 });
 
-test('manager navigates from a floor to the camera and its assigned officers', async ({ page }) => {
+test('manager navigates from a plan to the camera and its assigned officers', async ({ page }) => {
   await setup(page, 'ROLE_MANAGER');
   await page.route('**/api/cameras', r => r.fulfill({ json: [
     { id: 'C1', technicalReference: 'Entrada', status: 'ACTIVE', videoReference: 'entrada.mp4' },
   ] }));
-  await page.route('**/api/floor-plans/old', r => r.fulfill({ json: {
-    plan: { id: 'old', name: 'Anterior', floorId: 'a', enabled: true },
+  await page.route('**/api/plans/old', r => r.fulfill({ json: {
+    plan: { id: 'old', name: 'Anterior', enabled: true },
     cameras: [{ targetId: 'C1', x: 0.3, y: 0.5 }],
   } }));
-  await page.route('**/api/floor-plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
+  await page.route('**/api/plans/old/image', r => r.fulfill({ body: png, contentType: 'image/png' }));
   await page.route('**/api/users/field-officers', r => r.fulfill({ json: [
-    { id: 'one', name: 'Ada', floorId: 'a' }, { id: 'two', name: 'Alex', floorId: null },
+    { id: 'one', name: 'Ada', planId: 'old' }, { id: 'two', name: 'Alex', planId: null },
   ] }));
-  await page.getByRole('link', { name: 'Plantas', exact: true }).click();
-  await page.getByRole('link', { name: 'Ver plano' }).click();
+  await page.getByRole('button', { name: /Anterior.*Publicado/ }).click();
+  await page.getByText('Actualizar datos').click();
   await page.getByRole('button', { name: 'Cámara Entrada', exact: true }).click();
   await expect(page.getByText('Vídeo: entrada.mp4')).toBeVisible();
   await page.getByRole('link', { name: 'Ver cámara' }).click();
   await expect(page.getByRole('heading', { name: 'Datos de cámara · Entrada' })).toBeVisible();
   await page.goBack();
   await page.getByRole('link', { name: 'Ver efectivos' }).click();
-  await expect(page.getByRole('button', { name: 'Baja 1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Anterior 1' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /Ada/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Alex/ })).toHaveCount(0);
 });

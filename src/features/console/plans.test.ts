@@ -1,10 +1,15 @@
 import { expect, test } from 'vitest';
-import { imageError, relativePoint } from './floorPlans.ts';
+import { exceedsPixelLimit, imageError, relativePoint } from './plans.ts';
 
 test('accepts PNG and JPEG up to the inclusive upload limit', () => {
   for (const type of ['image/png', 'image/jpeg']) {
     expect(imageError({ type, size: 10 * 1024 * 1024 })).toBe('');
   }
+});
+
+test('applies the 25 megapixel limit to the decoded dimensions', () => {
+  expect(exceedsPixelLimit(5000, 5000)).toBe(false);
+  expect(exceedsPixelLimit(5001, 5000)).toBe(true);
 });
 
 test('rejects empty, oversized and unsupported uploads', () => {
