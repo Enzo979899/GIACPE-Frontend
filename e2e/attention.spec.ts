@@ -524,6 +524,41 @@ test('alert review opens a capture and leaves unavailable entries read-only', as
   await expect(page.getByAltText('Captura inicial')).toHaveCount(0);
 });
 
+test('global admin removes alert evidence with a reason, validates and refreshes the list', async ({ page }) => {
+  await session(page, 'ROLE_GLOBAL_ADMIN');
+  const record = { ...alert, detectionType: 'CaÃ­da', evidenceAvailable: true };
+  let remaining = [capture];
+  await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+  await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+  await page.route('**/api/alerts/alert001/evidence', route => route.fulfill({ json: remaining }));
+  await page.route('**/api/alerts/alert001/evidence/image/suppression', route => {
+    expect(route.request().method()).toBe('POST');
+    remaining = [];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+  await page.getByText('Revisar alerta', { exact: true }).click();
+  await page.getByText('Ver evidencias').click();
+
+  const suppression = page.waitForRequest(request => request.url().endsWith('/suppression'));
+  await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+  await page.getByRole('button', { name: 'Confirmar retirada' }).click();
+  await expect(page.getByText('El motivo es obligatorio.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+  await page.getByLabel('Motivo de la retirada').fill('Evidencia no pertinente');
+  remaining = [];
+  await page.getByRole('button', { name: 'Confirmar retirada' }).click();
+  expect((await suppression).method()).toBe('POST');
+  expect((await suppression).postDataJSON()).toEqual({ reason: 'Evidencia no pertinente' });
+  await page.getByText('Ver evidencias').click();
+  await expect(page.getByText('No hay evidencias registradas.')).toBeVisible();
+});
+
 test('incident evidence retries an error and refreshes an empty list after denial', async ({ page }) => {
   let status = 500;
   await page.route(evidence, route => route.fulfill(status === 200 ? { json: [] } : { status }));
