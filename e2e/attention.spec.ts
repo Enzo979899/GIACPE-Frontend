@@ -524,6 +524,102 @@ test('alert review opens a capture and leaves unavailable entries read-only', as
   await expect(page.getByAltText('Captura inicial')).toHaveCount(0);
 });
 
+test('global admin removes alert evidence with a reason, validates and refreshes the list', async ({ page }) => {
+  await session(page, 'ROLE_GLOBAL_ADMIN');
+  const record = { ...alert, detectionType: 'CaÃ­da', evidenceAvailable: true };
+  let remaining = [capture];
+  await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+  await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+  await page.route('**/api/alerts/alert001/evidence', route => route.fulfill({ json: remaining }));
+  await page.route('**/api/alerts/alert001/evidence/image/suppression', route => {
+    expect(route.request().method()).toBe('POST');
+    remaining = [];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+  await page.getByText('Revisar alerta', { exact: true }).click();
+  await page.getByText('Ver evidencias').click();
+
+  const suppression = page.waitForRequest(request => request.url().endsWith('/suppression'));
+  await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+  await page.getByRole('button', { name: 'Confirmar retirada' }).click();
+  await expect(page.getByText('El motivo es obligatorio.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+  await page.getByLabel('Motivo de la retirada').fill('Evidencia no pertinente');
+  remaining = [];
+  await page.getByRole('button', { name: 'Confirmar retirada' }).click();
+  expect((await suppression).method()).toBe('POST');
+  expect((await suppression).postDataJSON()).toEqual({ reason: 'Evidencia no pertinente' });
+  await page.getByText('Ver evidencias').click();
+  await expect(page.getByText('No hay evidencias registradas.')).toBeVisible();
+});
+
+test('alert evidence removal keeps the modal open for correction after a validation error', async ({ page }) => {
+  await session(page, 'ROLE_GLOBAL_ADMIN');
+  const record = { ...alert, detectionType: 'CaÃ­da', evidenceAvailable: true };
+  let responseStatus = 400;
+  let remaining = [capture];
+  await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+  await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+  await page.route('**/api/alerts/alert001/evidence', route => route.fulfill({ json: remaining }));
+  await page.route('**/api/alerts/alert001/evidence/image/suppression', route => {
+    expect(route.request().method()).toBe('POST');
+    if (responseStatus !== 204) return route.fulfill({ status: responseStatus });
+    remaining = [];
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  await page.goto('/');
+  await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+  await page.getByText('Revisar alerta', { exact: true }).click();
+  await page.getByText('Ver evidencias').click();
+  await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motivo de la retirada').fill('Motivo original');
+  await dialog.getByRole('button', { name: 'Confirmar retirada' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('El motivo no es');
+  await expect(dialog.getByLabel('Motivo de la retirada')).toHaveValue('Motivo original');
+  await expect(page.getByLabel('Evidencias multimedia').getByRole('alert')).toHaveCount(0);
+
+  responseStatus = 204;
+  await dialog.getByLabel('Motivo de la retirada').fill('Motivo corregido');
+  await dialog.getByRole('button', { name: 'Confirmar retirada' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByText('Ver evidencias').click();
+  await expect(page.getByText('No hay evidencias registradas.')).toBeVisible();
+});
+
+for (const [status, message] of [[403, 'No tienes permiso'], [404, 'disponible'], [500, 'No se pudo retirar']] as const) {
+  test(`alert evidence removal displays HTTP ${status} errors inside the dialog`, async ({ page }) => {
+    await session(page, 'ROLE_GLOBAL_ADMIN');
+    const record = { ...alert, detectionType: 'CaÃ­da', evidenceAvailable: true };
+    await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
+    await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
+    await page.route('**/api/alerts/alert001/evidence', route => route.fulfill({ json: [capture] }));
+    await page.route('**/api/alerts/alert001/evidence/image/suppression', route => route.fulfill({ status }));
+    await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+    await page.goto('/');
+    await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+    await page.getByText('Revisar alerta', { exact: true }).click();
+    await page.getByText('Ver evidencias').click();
+    await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Motivo de la retirada').fill('Motivo de prueba');
+    await dialog.getByRole('button', { name: 'Confirmar retirada' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(message);
+    await expect(dialog.getByLabel('Motivo de la retirada')).toHaveValue('Motivo de prueba');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('button', { name: /Retirar captura inicial/ }).click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
+  });
+}
+
 test('incident evidence retries an error and refreshes an empty list after denial', async ({ page }) => {
   let status = 500;
   await page.route(evidence, route => route.fulfill(status === 200 ? { json: [] } : { status }));

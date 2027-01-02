@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { HttpError } from '../../shared/errors.ts';
 import { Button } from '../../shared/ui/Button.tsx';
 import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
+import { Field } from '../../shared/ui/Field.tsx';
+import { Modal } from '../../shared/ui/Modal.tsx';
 import { labels, unavailable, type Evidence, type EvidencePort, type Source } from './evidence.ts';
 
 type Props = {
@@ -65,21 +67,28 @@ function Gallery(props: Props) {
   const [selected, select] = useState<string>();
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState<Evidence>();
+  const [removalReason, setRemovalReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
 
-  async function remove(entry: Evidence) {
+  async function remove(entry: Evidence, reason?: string) {
     setDeleting(true);
     setDeleteError('');
     try {
-      await api.delete(source, id, entry.id);
+      await api.delete(source, id, entry.id, reason);
       select(undefined);
+      setRemoving(undefined);
+      setRemovalReason('');
+      setReasonError('');
       list.reload();
       props.onChanged?.();
     } catch (failure) {
       const status = failure instanceof HttpError ? failure.status : undefined;
       if (status === 401) expire();
-      else if (status === 403) setDeleteError('No tienes permiso para eliminar esta evidencia.');
+      else if (status === 400 || status === 422) setDeleteError('El motivo no es válido. Debe tener contenido y no superar 500 caracteres.');
+      else if (status === 403) setDeleteError('No tienes permiso para retirar esta evidencia.');
       else if (status === 404) setDeleteError('La evidencia ya no está disponible.');
-      else setDeleteError('No se pudo eliminar la evidencia.');
+      else setDeleteError('No se pudo retirar la evidencia.');
     } finally {
       setDeleting(false);
     }
@@ -87,7 +96,7 @@ function Gallery(props: Props) {
 
   if (!list.data) return list.feedback;
   return <>
-    {deleteError && <p role="alert" className="text-danger">{deleteError}</p>}
+    {deleteError && !removing && <p role="alert" className="text-danger">{deleteError}</p>}
     {!list.data.length && <p>No hay evidencias registradas.</p>}
     <ul className="space-y-2">
       {list.data.map(entry => {
@@ -103,12 +112,36 @@ function Gallery(props: Props) {
             </Button>
             {active && <Preview {...props} entry={entry} />}
           </>}
-          {canDelete && !reason && <ArchiveButton action="delete" label={labels[entry.type].toLowerCase()}
-            disabled={deleting} onConfirm={() => void remove(entry)} />}
+          {canDelete && !reason && (source === 'alerts'
+            ? <Button variant="danger" disabled={deleting} aria-label={'Retirar ' + labels[entry.type].toLowerCase()}
+                aria-haspopup="dialog" onClick={() => { setRemoving(entry); setRemovalReason(''); setReasonError(''); setDeleteError(''); }}>
+                Retirar
+              </Button>
+            : <ArchiveButton action="delete" label={labels[entry.type].toLowerCase()}
+                disabled={deleting} onConfirm={() => void remove(entry)} />)}
         </li>;
       })}
     </ul>
     <Button variant="secondary" onClick={() => { select(undefined); list.reload(); }}>Actualizar evidencias</Button>
+    {removing && <Modal title={'Retirar ' + labels[removing.type].toLowerCase()} close={() => { setRemoving(undefined); setDeleteError(''); }}>
+      <p>Indica el motivo de la retirada de esta evidencia.</p>
+      <Field label="Motivo de la retirada">
+        <textarea aria-describedby={reasonError ? 'evidence-removal-error' : undefined} maxLength={500} required
+          value={removalReason} onChange={event => { setRemovalReason(event.target.value); setReasonError(''); }}
+          className="min-h-28 rounded-md border border-control bg-ink px-3 py-2 text-base font-normal" />
+      </Field>
+      {reasonError && <p id="evidence-removal-error" role="alert" className="text-danger">{reasonError}</p>}
+      {deleteError && <p role="alert" className="text-danger">{deleteError}</p>}
+      <div className="facility-actions">
+        <Button variant="secondary" onClick={() => { setRemoving(undefined); setDeleteError(''); }}>Cancelar</Button>
+        <Button variant="danger" disabled={deleting} onClick={() => {
+          const reason = removalReason.trim();
+          if (!reason) { setReasonError('El motivo es obligatorio.'); return; }
+          if (reason.length > 500) { setReasonError('El motivo no puede superar 500 caracteres.'); return; }
+          void remove(removing, reason);
+        }}>Confirmar retirada</Button>
+      </div>
+    </Modal>}
   </>;
 }
 
