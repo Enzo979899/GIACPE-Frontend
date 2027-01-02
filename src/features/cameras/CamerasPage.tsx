@@ -117,6 +117,10 @@ export function CamerasPage({ api, canEdit, onExpired, scope, onChanged, positio
             <h3>Datos de cámara · {current.technicalReference}</h3>
             <p>Vídeo: {current.videoReference ?? 'Sin asociar'}</p>
             {canEdit && videoCamera?.id !== current.id && <div className="flex flex-wrap gap-2">
+              <Button disabled={disabled} onClick={() => changeStatus(current)}
+                aria-label={(current.status === 'ACTIVE' ? 'Desactivar' : 'Activar') + ' cámara ' + current.technicalReference}>
+                {current.status === 'ACTIVE' ? 'Desactivar' : 'Activar'}
+              </Button>
               <Button disabled={disabled} onClick={() => {
                 setVideoCamera(current);
                 setReference(current.videoReference ?? '');

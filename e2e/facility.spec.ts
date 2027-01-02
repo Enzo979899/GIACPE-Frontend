@@ -145,6 +145,38 @@ test('manager can view plans and cameras without editing controls', async ({ pag
   await expect(page.getByRole('button', { name: /editar cámara|crear cámara|configurar vídeo|activar cámara|eliminar cámara/i })).toHaveCount(0);
 });
 
+test('admin changes an unpositioned camera status from the global catalogue and keeps state after a failed write', async ({ page }) => {
+  await mockSession(page, 'ROLE_GLOBAL_ADMIN');
+  await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
+  let status = 'ACTIVE';
+  let failNext = true;
+  const camera = () => ({ id: 'unpositioned', technicalReference: 'CAM-GLOBAL', status, videoReference: null });
+  await page.route('**/api/cameras', route => route.fulfill({ json: [camera()] }));
+  await page.route('**/api/cameras/unpositioned/status', route => {
+    expect(route.request().method()).toBe('PUT');
+    if (failNext) {
+      failNext = false;
+      return route.fulfill({ status: 409, json: { detail: 'La cámara tiene un seguimiento activo' } });
+    }
+    status = route.request().postDataJSON().status;
+    return route.fulfill({ json: camera() });
+  });
+
+  await page.goto('/camaras');
+  const toggle = () => page.getByRole('button', { name: /activar|desactivar/ }).filter({ hasText: /Activar|Desactivar/ });
+  await expect(page.getByText('Activa', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Desactivar cámara CAM-GLOBAL' }).click();
+  await expect(page.getByRole('alert')).toContainText('seguimiento de detección activo');
+  await expect(page.getByText('Activa', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Desactivar cámara CAM-GLOBAL' }).click();
+  await expect(page.getByText('Cámara desactivada.')).toBeVisible();
+  await expect(page.getByText('Inactiva', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Activar cámara CAM-GLOBAL' }).click();
+  await expect(page.getByText('Cámara activada.')).toBeVisible();
+  await expect(page.getByText('Activa', { exact: true })).toBeVisible();
+  await expect(toggle()).toHaveCount(1);
+});
+
 test('field officer cannot access facility navigation or routes', async ({ page }) => {
   await mockSession(page, 'ROLE_FIELD_OFFICER');
   await page.route('**/api/dashboard/active-attention', route => route.fulfill({ json: [] }));
