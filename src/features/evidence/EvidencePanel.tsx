@@ -86,7 +86,7 @@ function Gallery(props: Props) {
       const status = failure instanceof HttpError ? failure.status : undefined;
       if (status === 401) expire();
       else if (status === 400 || status === 422) setDeleteError('El motivo no es válido. Debe tener contenido y no superar 500 caracteres.');
-      else if (status === 403) setDeleteError('No se pudo retirar la evidencia.');
+      else if (status === 403) setDeleteError('No tienes permiso para retirar esta evidencia.');
       else if (status === 404) setDeleteError('La evidencia ya no está disponible.');
       else setDeleteError('No se pudo retirar la evidencia.');
     } finally {
@@ -96,7 +96,7 @@ function Gallery(props: Props) {
 
   if (!list.data) return list.feedback;
   return <>
-    {deleteError && <p role="alert" className="text-danger">{deleteError}</p>}
+    {deleteError && !removing && <p role="alert" className="text-danger">{deleteError}</p>}
     {!list.data.length && <p>No hay evidencias registradas.</p>}
     <ul className="space-y-2">
       {list.data.map(entry => {
@@ -114,7 +114,7 @@ function Gallery(props: Props) {
           </>}
           {canDelete && !reason && (source === 'alerts'
             ? <Button variant="danger" disabled={deleting} aria-label={'Retirar ' + labels[entry.type].toLowerCase()}
-                aria-haspopup="dialog" onClick={() => { setRemoving(entry); setRemovalReason(''); setReasonError(''); }}>
+                aria-haspopup="dialog" onClick={() => { setRemoving(entry); setRemovalReason(''); setReasonError(''); setDeleteError(''); }}>
                 Retirar
               </Button>
             : <ArchiveButton action="delete" label={labels[entry.type].toLowerCase()}
@@ -123,7 +123,7 @@ function Gallery(props: Props) {
       })}
     </ul>
     <Button variant="secondary" onClick={() => { select(undefined); list.reload(); }}>Actualizar evidencias</Button>
-    {removing && <Modal title={'Retirar ' + labels[removing.type].toLowerCase()} close={() => setRemoving(undefined)}>
+    {removing && <Modal title={'Retirar ' + labels[removing.type].toLowerCase()} close={() => { setRemoving(undefined); setDeleteError(''); }}>
       <p>Indica el motivo de la retirada de esta evidencia.</p>
       <Field label="Motivo de la retirada">
         <textarea aria-describedby={reasonError ? 'evidence-removal-error' : undefined} maxLength={500} required
@@ -131,8 +131,9 @@ function Gallery(props: Props) {
           className="min-h-28 rounded-md border border-control bg-ink px-3 py-2 text-base font-normal" />
       </Field>
       {reasonError && <p id="evidence-removal-error" role="alert" className="text-danger">{reasonError}</p>}
+      {deleteError && <p role="alert" className="text-danger">{deleteError}</p>}
       <div className="facility-actions">
-        <Button variant="secondary" onClick={() => setRemoving(undefined)}>Cancelar</Button>
+        <Button variant="secondary" onClick={() => { setRemoving(undefined); setDeleteError(''); }}>Cancelar</Button>
         <Button variant="danger" disabled={deleting} onClick={() => {
           const reason = removalReason.trim();
           if (!reason) { setReasonError('El motivo es obligatorio.'); return; }
