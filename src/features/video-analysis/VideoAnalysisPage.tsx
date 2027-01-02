@@ -7,6 +7,8 @@ import { EmptyState, MasterDetail, StatusBadge, SummaryFilters, WorkspaceHeader 
 import type { CamerasPort } from '../cameras/cameras.ts';
 import type { AnalysisJob, VideoAnalysisPort } from './videoAnalysis.ts';
 import { readAiReport, statusLabels } from './videoAnalysis.ts';
+import { DetectionPlayer } from './DetectionPlayer.tsx';
+import { aiReportEs } from '../../shared/locale/es.ts';
 
 const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
 
@@ -15,6 +17,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
 }) {
   const loadCameras = useCallback(() => cameras.list(), [cameras]);
   const [submitted, setSubmitted] = useState<AnalysisJob>();
+  const [submittedVideo, setSubmittedVideo] = useState<File>();
   const loadJobs = useCallback(async () => {
     const list = await api.list();
     if (!submitted || list.some(item => item.id === submitted.id)) return list;
@@ -68,6 +71,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
     try {
       const created = await api.create(cameraId, video);
       setSubmitted(created);
+      setSubmittedVideo(video);
       filter('');
       select(created.id);
       showUpload(false);
@@ -138,6 +142,7 @@ export function VideoAnalysisPage({ api, cameras, canUpload, onExpired }: {
         <h3 className="text-xl">{job.fileName}</h3>
         <p>{cameraNames.get(job.cameraId) ?? job.cameraId} · {statusLabels[job.status]}</p>
         <p className="text-sm text-muted">Trabajo {job.id.slice(0, 8)} · Actualizado el {new Date(job.updatedAt).toLocaleString('es-ES')}</p>
+        {job.status !== 'FAILED' && <DetectionPlayer job={job} api={api} file={job.id === submitted?.id ? submittedVideo : undefined} />}
         {job.status === 'FAILED' && <>
           <p role="alert">{job.error ?? 'El análisis falló.'}</p>
           {canUpload && !upload && <Button variant="secondary" onClick={() => startUpload(
@@ -159,7 +164,7 @@ function AnalysisReport({ result }: { result: string | null }) {
     {report.suppressed && <p role="status" className="text-sm">La IA no confirmó la detección; la evidencia queda conservada para consulta.</p>}
     {report.available ? <>
       <p className="text-sm text-muted">Informe generado por IA; requiere revisión humana.</p>
-      <p className="whitespace-pre-wrap text-sm">{report.text}</p>
+      <p className="whitespace-pre-wrap text-sm">{aiReportEs(report.text)}</p>
     </> : <p className="text-sm">El informe de IA no está disponible. Revisa el caso manualmente.</p>}
   </details>;
 }

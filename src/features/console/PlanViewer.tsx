@@ -19,14 +19,11 @@ type Props = {
   onCamera: (camera: Camera, marker: boolean) => void;
   summary?: PlanSummary;
   publishedPlans: Pick<ReturnType<typeof useRecords<PlanSummary[]>>, 'loading' | 'loadError' | 'reload' | 'data'>;
-  cameraRecords: Pick<ReturnType<typeof useRecords<Camera[]>>, 'loading' | 'loadError' | 'reload'>;
   selectPlan: (summary: PlanSummary) => void;
-  activity: number;
-  showActivity: () => void;
 };
 
 export function PlanViewer(props: Props) {
-  const { plan, pending, failed, retry, publishedPlans, summary, cameras, cameraRecords, activity } = props;
+  const { plan, pending, failed, retry, publishedPlans } = props;
 
   return (
     <section aria-labelledby="plan" className="flex min-w-0 flex-col rounded-lg border border-line bg-surface">
@@ -35,14 +32,7 @@ export function PlanViewer(props: Props) {
         {publishedPlans.loading ? <p role="status">Cargando planos…</p> : publishedPlans.loadError ? <>
           <p role="alert">No se pudieron cargar los planos.</p>
           <Button variant="secondary" onClick={publishedPlans.reload}>Reintentar</Button>
-        </> : !publishedPlans.data?.length ? <p className="text-sm text-muted">No hay planos activos.</p> :
-          <select aria-label="Planos activos" className="max-w-full sm:max-w-56" value={summary?.id ?? ''}
-            onChange={event => {
-              const next = publishedPlans.data?.find(f => f.id === event.target.value);
-              if (next) props.selectPlan(next);
-            }}>
-            {publishedPlans.data.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>}
+        </> : !publishedPlans.data?.length ? <p className="text-sm text-muted">No hay planos activos.</p> : null}
       </header>
       <div className="plan-grid flex min-h-52 flex-1 flex-col items-center justify-center gap-3 p-5 text-center text-muted md:min-h-[45dvh]">
         {pending || (publishedPlans.loading && !plan) ? <p role="status">Cargando plano…</p> :
@@ -51,26 +41,6 @@ export function PlanViewer(props: Props) {
           plan ? <PublishedPlan key={plan.plan.id} {...props} data={plan} /> :
           !publishedPlans.loadError && <p>Sin planos publicados.</p>}
       </div>
-      {(plan || cameraRecords.loadError) && <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm text-muted">
-        {plan && <div>
-          <p>{plan.plan.name}</p>
-          <button id="plan-activity" className="min-h-9 cursor-pointer text-mint hover:underline" onClick={props.showActivity}>
-            Actividad del plano ({activity})
-          </button>
-        </div>}
-        {cameraRecords.loading ? <p role="status">Cargando cámaras…</p> : cameraRecords.loadError ? <>
-          <p role="alert">No se pudieron cargar las cámaras.</p>
-          <Button variant="secondary" onClick={cameraRecords.reload}>Reintentar</Button>
-        </> : !cameras.length ? <p>Sin cámaras asignadas.</p> :
-          <select id="camera-select" aria-label="Cámaras asignadas" className="max-w-full text-content sm:max-w-56"
-            value="" onChange={event => {
-              const next = cameras.find(c => c.id === event.target.value);
-              if (next) props.onCamera(next, false);
-            }}>
-            <option value="" disabled>Cámaras ({cameras.length})</option>
-            {cameras.map(c => <option key={c.id} value={c.id}>{c.technicalReference}</option>)}
-          </select>}
-      </footer>}
     </section>
   );
 }

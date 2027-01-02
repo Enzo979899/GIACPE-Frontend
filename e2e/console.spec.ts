@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
   } }));
   await page.route('**/api/map/markers', route => route.fulfill({ json: [] }));
   await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: [] }));
+  await page.route('**/api/video-analysis/jobs', route => route.fulfill({ json: [] }));
 });
 
 test('login fits a narrow screen and supports keyboard submission', async ({ page }) => {
@@ -68,16 +69,16 @@ test('console shows the selected plan and its cameras alongside the plan', async
   }
   await page.route('**/api/plans/*/image', route => route.fulfill({ body: image, contentType: 'image/png' }));
   await page.goto('/');
-  const list = page.getByRole('combobox', { name: 'Planos activos' });
+  const list = page.getByRole('region', { name: 'Planos activos' });
   const plan = page.getByRole('region', { name: 'Plano del recinto' });
   const queue = page.getByRole('region', { name: /Atención activa/ });
-  await expect(plan.getByLabel('Cámaras asignadas')).toContainText('CAM-01');
+  await expect(plan.getByRole('button', { name: 'Cámara CAM-01' })).toBeVisible();
   expect((await queue.boundingBox())!.x).toBeLessThan((await plan.boundingBox())!.x);
   expect((await queue.boundingBox())!.y).toBe((await plan.boundingBox())!.y);
-  await list.selectOption('b');
-  await expect(list).toHaveValue('b');
+  await list.getByRole('button', { name: 'Andén' }).click();
+  await expect(list.getByRole('button', { name: 'Andén' })).toHaveAttribute('aria-pressed', 'true');
   await expect(plan.getByAltText('Plano Andén')).toBeVisible();
-  await expect(plan).toContainText('Sin cámaras asignadas');
+  await expect(plan.getByRole('button', { name: 'Cámara CAM-01' })).toHaveCount(0);
   await expect(plan).not.toContainText('CAM-01');
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBe(320);
@@ -121,31 +122,27 @@ test('published plans track plan and camera selection across panels and recover 
   await page.goto('/');
   const plan = page.getByRole('region', { name: 'Plano del recinto' });
   await plan.getByText('Reintentar').click();
-  const plans = plan.getByLabel('Planos activos');
-  await expect(plans.locator('option')).toHaveText(['Baja', 'Alta']);
+  const plans = page.getByRole('region', { name: 'Planos activos' });
+  await expect(plans.getByRole('button')).toHaveText(['Baja', 'Alta']);
   const camera = plan.getByRole('button', { name: 'Cámara CAM-02' });
-  const selector = plan.getByLabel('Cámaras asignadas');
-  await selector.selectOption('c');
-  await expect(page.locator('#area')).toContainText('CAM-02');
-  await expect(plan).toBeHidden();
-  await page.getByText('Volver al plano').click();
-  await expect(selector).toBeFocused();
+  await camera.click();
+  await expect(page.getByRole('dialog')).toContainText('CAM-02');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
   await expect(camera).toHaveAttribute('aria-pressed', 'true');
   await camera.click();
-  await expect(page.locator('#area')).toContainText('CAM-02');
-  await page.getByText('Volver al plano').click();
+  await expect(page.getByRole('dialog')).toContainText('CAM-02');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
   await expect(camera).toBeFocused();
-  await expect(plans).toHaveValue('p1');
+  await expect(plans.getByRole('button', { name: 'Baja' })).toHaveAttribute('aria-pressed', 'true');
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.locator('html').evaluate(root => root.scrollWidth)).toBe(320);
   const bounds = (await plan.getByRole('img').boundingBox())!;
   const marker = (await camera.boundingBox())!;
   expect(marker.x + marker.width / 2).toBeCloseTo(bounds.x + bounds.width * 0.75, 0);
   expect(marker.y + marker.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 0);
-  await plans.selectOption('p2');
+  await plans.getByRole('button', { name: 'Alta' }).click();
   await expect(plan.getByRole('img', { name: 'Mapa p2' })).toBeVisible();
   await expect(camera).toHaveCount(0);
-  await expect(selector).toHaveCount(0);
 });
 
 test('console never requests the image of a plan withdrawn after listing plans', async ({ page }) => {

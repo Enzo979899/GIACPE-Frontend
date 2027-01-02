@@ -63,21 +63,27 @@ test('expired inbox session returns to login', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
 });
 
-test('opens only authorized active cases without marking the notification read', async ({ page }) => {
+test('marks only the consulted incident notification after opening its detail', async ({ page }) => {
   const target = { type: 'INCIDENT', id: 'case0001', scope: 'ACTIVE' };
+  let read = false;
   await page.route(inbox, route => route.fulfill({ json: [
-    { ...notice, readStatus: 'PENDING', target },
+    { ...notice, readStatus: read ? 'READ' : 'PENDING', target },
     { ...notice, id: 'two', readStatus: 'READ', target: { ...target, type: 'ALERT' } },
     { ...notice, id: 'three', readStatus: 'READ', target: { ...target, scope: 'OTHER' } },
   ] }));
+  await page.route(inbox + '/one/read', route => {
+    read = route.request().method() === 'PUT';
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/api/dashboard/active-attention', route => route.fulfill({ json: [
     { id: target.id, type: 'INCIDENT', status: 'OPEN', cameraId: 'C1', maxPriority: 'HIGH', detectedAt: notice.occurredAt },
   ] }));
   await page.goto('/');
   await page.getByRole('button', { name: /Notificaciones 1/ }).click();
+  expect(read).toBe(false);
   await page.getByRole('link', { name: 'Abrir caso' }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
-  await expect(page.getByRole('button', { name: /Notificaciones 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Notificaciones 0/ })).toBeVisible();
 });
 
 test('opens archived targets through the authorized list and rejects stale links', async ({ page }) => {

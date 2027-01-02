@@ -304,7 +304,7 @@ export async function runCycle(browser, password, token, clip, restart, mailpitU
   await admin.goto('/archivo');
   await click(admin, 'Filtros');
   await admin.getByLabel('Tipo de caso').selectOption('INCIDENT');
-  await admin.getByLabel('Tipo de detección').fill('SMOKE');
+  await admin.getByLabel('Tipo de detección').fill('Humo');
   await admin.getByLabel('Estado', { exact: true }).selectOption('RESOLVED');
   await admin.getByLabel('Prioridad máxima').selectOption('HIGH');
   await click(admin, 'Aplicar filtros');

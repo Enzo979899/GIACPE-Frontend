@@ -26,6 +26,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/cameras', route => route.fulfill({ json: [{ id: 'c', technicalReference: 'CAM01' }] }));
   await page.route('**/api/plans', route => route.fulfill({ json: [{ id: 'z', name: 'Acceso', enabled: false }] }));
   await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: [] }));
+  await page.route('**/api/video-analysis/jobs', route => route.fulfill({ json: [] }));
 });
 
 test('filters preserve global counts and reports open without a plan', async ({ page }) => {
@@ -45,14 +46,12 @@ test('filters preserve global counts and reports open without a plan', async ({ 
   await panel.getByLabel('Desde').fill('2026-01-11T00:00');
   await panel.getByLabel('Hasta').fill('2026-01-10T00:00');
   await expect(panel.getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: /Informes pendientes/ }).click();
-  await panel.getByRole('button', { name: /Informe ·/ }).click();
+  await page.getByRole('region', { name: 'Informes pendientes' }).getByRole('button', { name: /Informe ·/ }).click();
   await page.locator('#human-report').getByText('Incidencia · case0001').click();
   await expect(page.locator('#human-report')).toContainText('Alerta: alert001');
   await expect(page.getByText('Sin planos publicados.')).toBeHidden();
   await page.getByText('Volver a informes').click();
-  await expect(panel.getByRole('button', { name: /Informe ·/ })).toBeFocused();
-  await page.getByText('Volver a la actividad').click();
+  await expect(page.getByRole('region', { name: 'Informes pendientes' }).getByRole('button', { name: /Informe ·/ })).toBeFocused();
   await expect(panel.getByRole('alert')).toBeVisible();
   await expect(page.getByText('Sin planos publicados.')).toBeVisible();
 });
@@ -100,46 +99,18 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await expect(marker).toHaveAttribute('aria-pressed', 'true');
   await marker.click();
   await expect(page.getByText('Actividad de la cámara (2)')).toBeFocused();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   expect(images).toBe(2);
+  await marker.click();
   const plan = page.locator('#area');
   await expect(plan.getByText('Fuera del filtro')).toHaveCount(1);
   const cameraAlert = plan.getByRole('button', { name: /Alerta · alert001.*Alta.*Pendiente/ });
   await cameraAlert.press('Enter');
   await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
   await page.getByText('Volver a la cámara').click();
-  await expect(cameraAlert).toBeFocused();
-  await plan.getByRole('button', { name: /Incidencia · case0001.*Baja.*Abierta/ }).click();
-  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
-  await page.route(list, route => route.fulfill({ json: [incident] }));
-  await page.getByRole('button', { name: 'Actualizar' }).click();
-  await expect(page.locator('.plan-grid button')).toHaveAttribute('aria-label', /Cámara CAM01 · 0 de 1 · Prioridad Baja/);
-  await page.getByText('Volver a la cámara').click();
-  await expect(plan.getByText('Actividad de la cámara (1)')).toBeVisible();
-  await plan.getByRole('button', { name: /case0001/ }).click();
-  await page.route(list, route => route.fulfill({ json: [alert, incident] }));
-  await page.route(markers, route => route.fulfill({ status: 403 }));
-  await page.getByRole('button', { name: 'Actualizar' }).click();
-  await expect(plan.getByText('Acceso denegado.')).toBeVisible();
-  await expect(page.getByLabel('Detalle operativo')).toHaveCount(0);
-  await expect(plan.getByRole('button', { name: /case0001/ })).toHaveCount(0);
-
-  const panel = page.locator('#attention');
-  await panel.getByRole('button', { name: 'Quitar filtro: Alerta' }).click();
-  await expect(panel.getByRole('button', { name: 'Filtros' })).toBeFocused();
-  await panel.getByRole('button', { name: /alert001/ }).click();
-  await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
-  await page.getByText('Volver al listado').click();
-  await page.getByLabel('Planos activos').selectOption('1');
-  await expect(page.getByAltText('Plano 1')).toBeVisible();
-  await panel.getByRole('button', { name: /case0001/ }).click();
-  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
-  await page.getByText('Ver en plano').click();
-  await expect(page.getByAltText('Plano 2')).toBeVisible();
-  await page.getByText('Volver al caso', { exact: false }).click();
-  await expect(page.getByText('Ver en plano')).toBeFocused();
-  await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
+  await expect(plan.getByText('Actividad de la cámara (2)')).toBeVisible();
 });
 
 test('partial failures retain stale data until recovery and clear resolved details', async ({ page }) => {
@@ -196,9 +167,9 @@ for (const action of ['confirmation', 'confirmation without evidence', 'discard'
         : { status: action === 'conflict' ? 409 : 204 });
     });
     await page.goto('/');
-    await page.getByText('Revisión de alertas', { exact: true }).click();
+    await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
+    await page.getByRole('button', { name: 'Revisar alerta' }).click();
     const panel = page.locator('#review');
-    await panel.getByRole('button', { name: /Caída/ }).click();
     await panel.getByText(confirm ? 'Confirmar alerta' : 'Descartar alerta').click();
     const apply = panel.getByText('Aplicar decisión');
     if (!record.evidenceAvailable) {
@@ -208,38 +179,30 @@ for (const action of ['confirmation', 'confirmation without evidence', 'discard'
     await apply.click();
     await panel.getByText('Evolución (1)').click();
     await expect(panel.getByText(/Decisión registrada/)).toBeVisible();
-    await expect(panel.getByText('No hay alertas pendientes.')).toBeVisible();
     expect(calls).toBe(1);
     if (confirm) {
       await panel.getByText('Ver incidencia creada').click();
       await expect(panel.getByText(/case0001/)).toBeVisible();
     } else {
       if (action === 'conflict') await expect(panel.getByText(/Otro operador/)).toBeVisible();
-      await panel.getByText('Archivadas', { exact: true }).click();
-      await panel.getByRole('button', { name: /Descartada/ }).click();
-      await panel.getByText('Evolución (1)').click();
-      await expect(panel.getByText(/Decisión registrada/)).toBeVisible();
       await expect(panel.getByLabel(/Justificación/)).toHaveCount(0);
     }
   });
 }
 
-test('reopening the active alert leaves the archive and restores the requested detail', async ({ page }) => {
+test('reopening alert review restores the requested detail', async ({ page }) => {
   const record = { ...alert, detectionType: 'Caída', evidenceAvailable: true };
   await page.route('**/api/alerts', route => route.fulfill({ json: [record] }));
   await page.route('**/api/alerts?archived=true', route => route.fulfill({ json: [] }));
   await page.route('**/api/alerts/alert001', route => route.fulfill({ json: { alert: record, history: [] } }));
   await page.goto('/');
-  await page.getByText('Revisión de alertas', { exact: true }).click();
-  await page.getByText('Archivadas', { exact: true }).click();
-  await expect(page.getByText('No hay alertas archivadas.')).toBeVisible();
   await page.locator('#attention').getByRole('button', { name: /alert001/ }).click();
-  const open = page.getByText('Revisar alerta', { exact: true });
-  await open.click();
-  await expect(page.getByText('Archivadas', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Revisar alerta' }).click();
+  await page.getByText('Volver al detalle').click();
+  await page.getByRole('button', { name: 'Revisar alerta' }).click();
   await expect(page.locator('#review').getByText('Confirmar alerta')).toBeVisible();
   await page.getByText('Volver al detalle').click();
-  await expect(open).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Revisar alerta' })).toBeFocused();
 });
 
 const submission = { type: 'RESOLUTION_REQUEST_SUBMITTED',
@@ -679,8 +642,7 @@ const completedReport = { ...pendingReport, status: 'COMPLETED', content: 'Inter
 async function openReport(page: Page) {
   await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
   await page.goto('/');
-  await page.getByRole('button', { name: /Informes pendientes/ }).click();
-  await page.getByRole('button', { name: /Informe ·/ }).click();
+  await page.getByRole('region', { name: 'Informes pendientes' }).getByRole('button', { name: /Informe ·/ }).click();
 }
 
 test('central completes a report and retains its timeline after the summary refresh', async ({ page }) => {
@@ -736,15 +698,13 @@ for (const status of [403, 409]) {
   });
 }
 
-test('looks up a completed report on mobile after a failed read', async ({ page }) => {
-  const id = 'aabbccdd-1234-4321-9999-012345678901';
+test('opens a pending report on mobile and retries a failed read', async ({ page }) => {
+  const id = 'case0001';
   const url = '**/api/incidents/' + id + '/report';
   await page.setViewportSize({ width: 320, height: 640 });
   await page.route(url, route => route.fulfill({ status: 404 }));
   await page.goto('/');
-  await page.getByRole('button', { name: /Informes pendientes/ }).click();
-  await page.getByLabel('ID de incidencia resuelta').fill(id);
-  await page.getByText('Consultar informe').click();
+  await page.getByRole('region', { name: 'Informes pendientes' }).getByRole('button', { name: /Informe ·/ }).click();
   await expect(page.getByText('Reintentar consulta')).toBeVisible();
   await page.route(url, route => route.fulfill({ json: { ...completedReport, incidentId: id } }));
   await page.getByText('Reintentar consulta').click();

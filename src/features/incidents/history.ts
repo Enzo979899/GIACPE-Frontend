@@ -1,3 +1,5 @@
+import { detectionLabel, operationalTextEs, priorityLabel } from '../../shared/locale/es.ts';
+
 const actions: Record<string, string> = {
   CASE_ARCHIVED: 'Caso archivado',
   INICIO: 'Inicio',
@@ -19,7 +21,7 @@ const actions: Record<string, string> = {
 };
 
 export function actionName(type: string) {
-  return Object.hasOwn(actions, type) ? actions[type] : type.replaceAll('_', ' ');
+  return Object.hasOwn(actions, type) ? actions[type] : 'Otro evento';
 }
 
 const fields = {
@@ -31,6 +33,10 @@ const fields = {
 export function historyDetails(details: Record<string, unknown>) {
   return Object.entries(fields).flatMap(([key, label]) => {
     const value = details[key];
-    return typeof value === 'string' && value.trim() ? [label + ': ' + value] : [];
+    if (typeof value !== 'string' || !value.trim()) return [];
+    const localized = key === 'detectionType' ? detectionLabel(value)
+      : key === 'reportedPriority' || key === 'officialPriority' ? priorityLabel(value)
+      : operationalTextEs(value);
+    return [label + ': ' + localized];
   });
 }

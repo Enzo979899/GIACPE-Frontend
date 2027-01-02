@@ -176,7 +176,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
             <Route path="/" element={
               !user ? <Login busy={busy} onSignIn={signIn} /> :
                 (canViewFacility || user.roles.includes('ROLE_FIELD_OFFICER')) &&
-                  <ConsolePage evidence={evidence} key={user.email + canViewFacility + (target ? key : '')} target={target?.scope === 'ACTIVE' ? target : undefined} central={canViewFacility} admin={canEditFacility} incidents={incidents} review={review} attention={attention} plans={plans} cameras={cameras} onExpired={expireSession} />
+                  <ConsolePage evidence={evidence} key={user.email + canViewFacility + (target ? key : '')} target={target?.scope === 'ACTIVE' ? target : undefined} central={canViewFacility} admin={canEditFacility} incidents={incidents} review={review} attention={attention} plans={plans} cameras={cameras} videoAnalysis={videoAnalysis} onExpired={expireSession} />
             } />
             {canViewCases && <Route path="/archivo" element={<ArchivePage key={target ? key : ''} target={target?.scope === 'ARCHIVED' ? target : undefined} api={archive} reports={incidents} evidence={evidence} admin={canEditFacility}
               central={canViewFacility} expire={expireSession} />} />}

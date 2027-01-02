@@ -16,7 +16,19 @@ export interface VideoAnalysisPort {
   list(): Promise<AnalysisJob[]>;
   create(cameraId: string, video: File): Promise<AnalysisJob>;
   get(id: string): Promise<AnalysisJob>;
+  detections(id: string): Promise<VisualDetection[]>;
+  visualStatus(id: string): Promise<{ available: boolean; complete: boolean; batches: number }>;
 }
+
+export type VisualDetection = {
+  id?: string;
+  frame?: number | null;
+  second: number;
+  type: string;
+  model: string;
+  confidence: number | null;
+  box: [number, number, number, number];
+};
 
 export type AiReport = {
   text: string;

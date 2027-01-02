@@ -41,7 +41,7 @@ for (const role of ['ROLE_GLOBAL_ADMIN', 'ROLE_MANAGER', 'ROLE_FIELD_OFFICER']) 
   });
 }
 
-test('central switches between activity, map and reports without stacking views or losing filters', async ({ page }) => {
+test('central switches between activity and map while retaining the sidebar and filters', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   const entry = {
     id: 'alert001', type: 'ALERT', status: 'PENDING', maxPriority: 'HIGH',
@@ -70,10 +70,7 @@ test('central switches between activity, map and reports without stacking views 
   await expect(alert).toBeFocused();
   await page.getByRole('button', { name: 'Plano', exact: true }).click();
   await expect(plan).toBeVisible();
-  await expect(list).toBeHidden();
-  await page.getByRole('button', { name: /Informes pendientes/ }).click();
-  await expect(plan).toBeHidden();
-  await expect(page.getByText('Sin informes pendientes.')).toBeVisible();
+  await expect(list).toBeVisible();
   await page.getByRole('button', { name: 'Actividad', exact: true }).click();
   await expect(list.getByRole('button', { name: 'Quitar filtro: Alta' })).toBeVisible();
   await list.getByRole('button', { name: 'Filtros' }).click();

@@ -1,4 +1,5 @@
 import { test, expect } from './mockApi.ts';
+import { readFileSync } from 'node:fs';
 
 const jobs = '**/api/video-analysis/jobs';
 const job = {
@@ -8,6 +9,14 @@ const job = {
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/notifications', r => r.fulfill({ json: [] }));
+  await page.route('**/api/video-analysis/jobs/*/detections', r => r.fulfill({ json: [] }));
+  await page.route('**/api/video-analysis/jobs/*/detections/status', r => r.fulfill({
+    json: { available: false, complete: false, batches: 0 },
+  }));
+  await page.route('**/api/video-analysis/jobs/*/events', r => r.fulfill({
+    contentType: 'text/event-stream', body: ': keepalive\n\n',
+  }));
+  await page.route('**/api/video-analysis/jobs/*/playback', r => r.fulfill({ status: 404 }));
   await page.route('**/api/cameras', r => r.fulfill({ json: [
     { id: 'c', technicalReference: 'Patio', status: 'ACTIVE' },
     { id: 'inactive', technicalReference: 'Acceso', status: 'INACTIVE' },
@@ -39,7 +48,7 @@ test('administrator uploads a video and follows the job through the queue', asyn
   await expect(page.getByRole('button', { name: 'En cola 1' })).toBeVisible();
   completed = true;
   await expect(page.getByText('Revisar el acceso')).toBeVisible({ timeout: 8000 });
-  await expect(page.getByText(/Pendiente de revisión humana/)).toBeVisible();
+  await expect(page.getByRole('status').getByText(/Pendiente de revisión humana/)).toBeVisible();
   await expect(page.getByRole('listitem')).toHaveCount(1);
 });
 
@@ -69,4 +78,53 @@ test('analysis keeps the historical camera id when a reference is reused', async
   await page.getByRole('button', { name: /patio.mp4/ }).click();
   await expect(page.getByText(/^c · /).last()).toBeVisible();
   await expect(page.getByText(/^Patio · /)).toHaveCount(0);
+});
+
+test('completed analysis draws detections over the original video and allows hiding them', async ({ page }) => {
+  await page.route('**/api/auth/me', r => r.fulfill({ json: {
+    email: 'manager@example.test', roles: ['ROLE_MANAGER'],
+  } }));
+  await page.route(jobs, r => r.fulfill({ json: [{ ...job, status: 'SUCCEEDED' }] }));
+  await page.route('**/api/video-analysis/jobs/job1/detections', r => r.fulfill({ json: [{
+    second: 0, type: 'GUN', model: 'yolo11m', confidence: 0.8, box: [0.1, 0.1, 0.8, 0.8],
+  }] }));
+  await page.route('**/api/video-analysis/jobs/job1/playback', r => r.fulfill({
+    contentType: 'video/mp4', body: readFileSync('e2e/fixtures/selected-clip.mp4'),
+  }));
+  await page.goto('/analisis-video');
+  await page.getByRole('button', { name: /patio.mp4/ }).click();
+  const layer = page.getByRole('region', { name: 'Vídeo con detecciones' }).locator('canvas');
+  await expect.poll(() => layer.evaluate(canvas => {
+    const layer = canvas as HTMLCanvasElement;
+    const data = layer.getContext('2d')?.getImageData(0, 0, layer.width, layer.height).data;
+    return data ? data.some((byte, index) => index % 4 === 3 && byte > 0) : false;
+  })).toBe(true);
+  await page.getByLabel('Mostrar detecciones').uncheck();
+  await expect.poll(() => layer.evaluate(canvas => {
+    const layer = canvas as HTMLCanvasElement;
+    const data = layer.getContext('2d')?.getImageData(0, 0, layer.width, layer.height).data;
+    return data ? data.some((byte, index) => index % 4 === 3 && byte > 0) : false;
+  })).toBe(false);
+});
+
+test('running analysis receives progress and provisional detections', async ({ page }) => {
+  await page.route('**/api/auth/me', r => r.fulfill({ json: {
+    email: 'manager@example.test', roles: ['ROLE_MANAGER'],
+  } }));
+  await page.route(jobs, r => r.fulfill({ json: [{ ...job, status: 'RUNNING' }] }));
+  await page.route('**/api/video-analysis/jobs/job1/events', r => r.fulfill({
+    contentType: 'text/event-stream',
+    body: 'id: 1\nevent: progress\ndata: {"model":"yolo11m","phase":"RUNNING","processedSecond":5}\n\n',
+  }));
+  await page.route('**/api/video-analysis/jobs/job1/detections', r => r.fulfill({ json: [{
+    second: 0, type: 'GUN', model: 'yolo11m', confidence: 0.8, box: [0.1, 0.1, 0.8, 0.8],
+  }] }));
+  await page.route('**/api/video-analysis/jobs/job1/playback', r => r.fulfill({
+    contentType: 'video/mp4', body: readFileSync('e2e/fixtures/selected-clip.mp4'),
+  }));
+  await page.goto('/analisis-video');
+  await page.getByRole('button', { name: /patio.mp4/ }).click();
+  await expect(page.getByRole('status').getByText(/Modelo yolo11m · analizando hasta 5.0 s/)).toBeVisible();
+  await expect(page.getByText('Vídeo original · Recuadros del modelo (provisionales)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Arma · 0.0 s' })).toBeVisible();
 });

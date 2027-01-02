@@ -25,11 +25,13 @@ Este repositorio proporciona la consola de operaciones y administración. La apl
 - Notificaciones internas y lectura de evidencias multimedia.
 - Envío de vídeos MP4 para análisis y consulta del estado y resultado de los trabajos.
 
-En **Recinto → Planos**, el administrador puede cargar imágenes PNG o JPEG de hasta 10 MB y 25 megapíxeles. Los planos se crean sin publicar. Pueden coexistir varios publicados si no comparten cámaras. Para retirar posiciones o archivar un plano hay que desactivarlo. Antes de archivarlo también hay que retirar o cambiar las asignaciones de efectivos. Al recuperarlo conserva las posiciones.
+En **Recinto → Planos**, el administrador puede cargar imágenes PNG o JPEG de hasta 10 MB y 25 megapíxeles. Los planos se crean sin publicar. Una cámara solo puede tener posición en un plano, aunque esté desactivado. Para retirar posiciones o archivar un plano hay que desactivarlo. Antes de archivarlo también hay que retirar o cambiar las asignaciones de efectivos. Al recuperarlo conserva las posiciones.
 
-El editor permite crear una cámara en el centro del plano y moverla con el puntero o con porcentajes. Retirar una posición conserva la cámara. Eliminar una cámara es irreversible y requiere que esté inactiva, sin seguimiento ni dependencias activas. Los registros históricos se consultan por identificador.
+El editor ofrece cámaras sin asignar para vincularlas y permite crear una cámara en el centro del plano. Para editar una posición, se pulsa su marcador y se mueve con el puntero o con porcentajes. Retirar una posición conserva la cámara y la deja disponible. Eliminar una cámara es irreversible y requiere que esté inactiva, sin seguimiento ni dependencias activas. Los registros históricos se consultan por identificador.
 
-El administrador y el gestor pueden consultar planos y cámaras y gestionar asignaciones. **Ver efectivos** abre `/asignaciones?plano={id}`. **Revisar y asignar plano → Asignar a un efectivo** abre `/asignaciones?asignar={id}` con una propuesta que debe confirmarse. Un efectivo puede tener un único plano, publicado o sin publicar, o quedar sin asignación.
+El administrador y el gestor pueden consultar planos y cámaras y gestionar asignaciones. **Ver efectivos** abre `/asignaciones?plano={id}`. La asignación se realiza en **Efectivos**. Un efectivo puede tener un único plano, publicado o sin publicar, o quedar sin asignación.
+
+El historial de análisis muestra el vídeo original con los recuadros de los detectores cuando están disponibles. El menú flotante de cámara permite consultar su actividad y enviar un MP4 para análisis si la cámara está activa y la sesión tiene permiso de administrador global.
 
 El contrato de referencia es GIACPE `dev` (`46a06af`). La consola consulta `GET /api/plans?activeOnly=true`. La administración usa `/api/plans` y las asignaciones usan `/api/users/{id}/plan`. La creación en `POST /api/plans/{id}/cameras` devuelve al editor únicamente el identificador de destino y las coordenadas normalizadas. La eliminación definitiva usa `DELETE /api/cameras/{id}`.
 
@@ -164,6 +166,10 @@ En el despliegue, asigna `GIACPE_BACKEND_URL` en el entorno del contenedor Nginx
 
 Nginx sirve las rutas de React (fallback a `index.html`) y reenvía `/api`, `/activate`, Swagger y OpenAPI al backend. Swagger sigue exigiendo autorización de administrador global. El navegador trabaja con el mismo origen; el frontend no necesita exponer una URL privada del backend ni incluir secretos en el bundle.
 
+El menú de cámara del plano y el historial de análisis comparten el reproductor del MP4 original con recuadros Canvas. Durante el trabajo se suscribe a los eventos SSE de progreso por sesión y recupera las detecciones persistidas. Puede ocultar la capa para reproducir el original completo. Despliega el frontend después del backend con V44/V45 y del worker de IA que publica los lotes progresivos.
+
+La interfaz presenta las categorías y prioridades en español (por ejemplo, `GUN` se muestra como «Arma»). Los códigos de la API se mantienen para filtrar y guardar datos. Los informes antiguos se adaptan al mostrarlos; los informes nuevos del worker ya llegan con un formato español unificado.
+
 ```text
 Navegador → proxy inverso HTTPS → Nginx (Frontend, 8080)
                                         ├─ SPA de React
@@ -172,7 +178,7 @@ Navegador → proxy inverso HTTPS → Nginx (Frontend, 8080)
 
 ### Pendientes para producción
 
-- **Subida de vídeos:** `nginx/default.conf.template` contiene `client_max_body_size 11m`, aunque Spring y la interfaz contemplan MP4 de hasta 1 GB. Alinear el límite multipart del proxy y Nginx antes de habilitar cargas grandes (también los tiempos de espera y el espacio temporal).
+- **Subida de vídeos:** Nginx acepta solicitudes de hasta 1025 MB y transmite la carga a Spring sin almacenarla completa en su directorio temporal. El proxy exterior también debe admitir ese tamaño y mantener una conexión de subida de hasta 600 segundos.
 - Validar cabeceras del proxy, HTTPS, cookies de sesión, CSRF, activación por correo y privacidad de servicios internos.
 - Comprobar `/healthz` y realizar una prueba de inicio de sesión y acceso a la API; la salud estática de Nginx no garantiza que Spring esté disponible.
 - Definir el workflow de GitHub para lint, pruebas, compilación y despliegue de una imagen versionada desde `main`.

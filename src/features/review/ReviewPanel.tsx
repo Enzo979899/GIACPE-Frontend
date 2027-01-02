@@ -7,6 +7,7 @@ import { HttpError } from '../../shared/errors.ts';
 import { priorities, tones, states } from '../operations/activeAttention.ts';
 import { canDecide, statuses, type Decision, type Incident, type ReviewPort } from './review.ts';
 import { AiReport } from '../../shared/ui/AiReport.tsx';
+import { detectionLabel, operationalTextEs } from '../../shared/locale/es.ts';
 
 type Props = {
   evidence: EvidencePort;
@@ -59,7 +60,7 @@ function Queue(props: Props & { archived: boolean }) {
             requestAnimationFrame(() => document.getElementById('review-detail')?.focus());
           }}
             className="block w-full cursor-pointer rounded-md border border-line p-3 text-left hover:bg-ink aria-pressed:border-mint aria-pressed:bg-selected">
-            <strong>{a.detectionType}</strong> · <span className={tones[a.maxPriority]}>{priorities[a.maxPriority]}</span>
+            <strong>{detectionLabel(a.detectionType)}</strong> · <span className={tones[a.maxPriority]}>{priorities[a.maxPriority]}</span>
             <span className="block text-sm">{names.cameras[a.cameraId] ?? a.cameraId} · {statuses[a.status]}</span>
             <span className="text-sm text-muted">{date(a.detectedAt)} · {a.id.slice(0, 8)}</span>
           </button>)}
@@ -118,7 +119,7 @@ function Review({ evidence, api, id, names, expire, refresh, archived, canDelete
       </details>}
       {detail.loading ? <p role="status">Consultando alerta…</p> : detail.loadError || !a ?
         <Retry reload={detail.reload} /> : <>
-        <h3>{a.detectionType} · {statuses[a.status]}</h3>
+        <h3>{detectionLabel(a.detectionType)} · {statuses[a.status]}</h3>
         <details className="text-sm text-muted"><summary>Alerta · {a.id.slice(0, 8)} · {date(a.detectedAt)}</summary>{a.id}</details>
         <p>{names.cameras[a.cameraId] ?? a.cameraId}</p>
         <p>Prioridad {priorities[a.maxPriority]} · {a.evidenceAvailable ? 'Evidencias disponibles' : 'Sin evidencias'}</p>
@@ -130,7 +131,7 @@ function Review({ evidence, api, id, names, expire, refresh, archived, canDelete
           {!detail.data?.history.length && <p>Sin cambios registrados.</p>}
           <ol className="max-h-48 space-y-2 overflow-auto text-sm">
             {detail.data?.history.map((event, index) => <li key={index}>
-              <span className="text-muted">{date(event.occurredAt)}</span> · {event.description}
+              <span className="text-muted">{date(event.occurredAt)}</span> · {operationalTextEs(event.description)}
             </li>)}
           </ol>
         </details>

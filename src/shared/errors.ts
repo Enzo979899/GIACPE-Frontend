@@ -15,6 +15,7 @@ const conflicts = new Map([
   ['Disable the plan before removing a camera', 'Desactiva el plano antes de retirar una cámara.'],
   ['A camera is already positioned on another enabled plan', 'Hay una cámara en otro plano activo. Desactiva ese plano o retira la posición de este antes de activarlo.'],
   ['The camera is already positioned on another enabled plan', 'La cámara ya está en otro plano activo. Desactiva uno de los planos antes de situarla.'],
+  ['The camera is already positioned on another plan', 'Esta cámara ya está vinculada a otro plano. Retira primero su posición en el plano de origen.'],
   ['The camera cannot be deleted while it is referenced by active data', 'La cámara está en uso. Finaliza las operaciones activas antes de eliminarla.'],
   ['Only active field officers can be assigned to a plan', 'Solo puedes asignar planos a efectivos activos. Actualiza la lista.'],
   ['Only field officers can be assigned to a plan', 'Selecciona un efectivo de campo para asignarle un plano.'],

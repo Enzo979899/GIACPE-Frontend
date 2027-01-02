@@ -1,4 +1,5 @@
 import type { CaseTarget } from '../notifications/notifications.ts';
+import { reportIncidentConsulted } from '../notifications/consulted.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { useRecords } from '../../shared/useRecords.ts';
 import { Button } from '../../shared/ui/Button.tsx';
@@ -6,7 +7,7 @@ import { AiReport } from '../../shared/ui/AiReport.tsx';
 import type { Camera, CamerasPort } from '../cameras/cameras.ts';
 import type { EvidencePort } from '../evidence/evidence.ts';
 import { EvidencePanel } from '../evidence/EvidencePanel.tsx';
-import { ReportLookup, ReportPanel } from '../incidents/ReportPanel.tsx';
+import { ReportPanel } from '../incidents/ReportPanel.tsx';
 import { ResolutionPanel } from '../incidents/ResolutionPanel.tsx';
 import { IncidentHistory } from '../incidents/IncidentHistory.tsx';
 import { IncidentPanel } from '../incidents/IncidentPanel.tsx';
@@ -17,6 +18,9 @@ import { AttentionPanel, CaseList, Overview, Detail } from '../operations/Attent
 import { useAttention } from '../operations/useAttention.ts';
 import { keyOf, activeEntries, activeMarkers, matches, validRange, type Item, type AttentionPort, type Filters } from '../operations/activeAttention.ts';
 import { PlanViewer } from './PlanViewer.tsx';
+import { Modal } from '../../shared/ui/Modal.tsx';
+import { CameraAnalysis } from '../video-analysis/CameraAnalysis.tsx';
+import type { VideoAnalysisPort } from '../video-analysis/videoAnalysis.ts';
 import type { PlansPort } from './plans.ts';
 import { usePlan } from './usePlan.ts';
 
@@ -30,6 +34,7 @@ type ConsoleProps = {
   attention: AttentionPort;
   plans: PlansPort;
   cameras: CamerasPort;
+  videoAnalysis: VideoAnalysisPort;
   onExpired: () => void;
 };
 
@@ -59,7 +64,7 @@ function row(key: string, area?: Area) {
   return (area ? '#area' : '#attention') + ' [data-case="' + CSS.escape(key) + '"]';
 }
 
-export function ConsolePage({ target: noticeTarget, evidence, incidents, review, attention, central, admin, plans, cameras, onExpired }: ConsoleProps) {
+export function ConsolePage({ target: noticeTarget, evidence, incidents, review, attention, central, admin, plans, cameras, videoAnalysis, onExpired }: ConsoleProps) {
   const feed = useAttention(attention, central, onExpired);
   const load = useCallback(async () => central ? (await plans.list(true)).filter(p => p.enabled) : [], [central, plans]);
   const publishedPlans = useRecords(load, onExpired);
@@ -69,6 +74,10 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
   const [filters, setFilters] = useState<Filters>({});
   const [closedId, setClosedId] = useState<string>();
   const [historyRevision, updateHistory] = useState(0);
+  const viewCameraId = view.kind === 'area' ? view.cameraId : undefined;
+  useEffect(() => {
+    if (view.kind === 'area') document.getElementById('camera-activity')?.focus();
+  }, [view.kind, viewCameraId]);
 
   const entries = activeEntries(feed.list.data ?? []);
   const [pendingTarget, setPendingTarget] = useState(noticeTarget);
@@ -95,6 +104,11 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
   const related = area?.marker ? markers.find(m => m.cameraId === area.cameraId)?.members ?? []
     : area?.cameraId ? entries.filter(e => e.cameraId === area.cameraId) : planEntries;
   const item = (area ? related : entries).find(e => keyOf(e) === selected?.key);
+  useEffect(() => {
+    if (view.kind === 'case' && item?.type === 'INCIDENT') {
+      reportIncidentConsulted(item.id, 'ACTIVE');
+    }
+  }, [view.kind, item?.id, item?.type]);
   // Only active cases depend on the live list. A saved report or review must keep its receipt.
   if (view.kind === 'case' && !item) setView(view.origin ?? { kind: 'activity' });
 
@@ -129,8 +143,8 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
   }
 
   const section = reports ? 'reports' : view.kind === 'plan' || area ? 'plan' : 'activity';
-  const showQueue = view.kind === 'activity' || view.kind === 'reports';
-  const showPlan = view.kind === 'activity' || view.kind === 'plan';
+  const showQueue = view.kind === 'activity' || view.kind === 'reports' || view.kind === 'plan';
+  const showPlan = view.kind === 'activity' || view.kind === 'plan' || view.kind === 'area';
   const now = feed.list.updated ?? 0;
   const intervention = [item?.id, item?.status, item?.responsibleOfficerId].join(':');
   function refreshIncident() {
@@ -148,8 +162,7 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
 
   return <div className="work-page min-w-0 space-y-3">
     <Overview feed={{ ...feed, reload: refreshConsole }} central={central} entries={entries} filters={filters} section={section} showShortcuts={view.kind === 'activity'} navigate={navigate}
-      shortcut={next => { setFilters(next); navigate('activity'); }}
-      review={() => { setView({ kind: 'review' }); focus('#review'); }} />
+      shortcut={next => { setFilters(next); navigate('activity'); }} />
     {unavailable && <p role="status">El caso del aviso ya no está disponible en tu actividad.{' '}
       <Button variant="secondary" onClick={() => setUnavailable(false)}>Entendido</Button></p>}
     {closedId && !(view.kind === 'report' && view.id === closedId) && <div role="status" className="flex flex-wrap items-center gap-3 text-mint">
@@ -163,9 +176,27 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
         <AttentionPanel feed={feed} central={central} filters={reports ? {} : filters} change={setFilters}
           names={names} items={items} selected={view.kind === 'report' ? 'report' + view.id : selected?.key}
           pick={pick} reports={reports} />
+        {central && !!feed.summary.data?.pendingReports.length && <section aria-label="Informes pendientes"
+          className="mt-4 rounded-lg border border-line bg-surface p-3">
+          <h2 className="mb-2 text-lg">Informes pendientes · {feed.summary.data.pendingReports.length}</h2>
+          <CaseList items={feed.summary.data.pendingReports} names={names} now={now}
+            selected={view.kind === 'report' ? 'report' + view.id : undefined} pick={pick} central />
+        </section>}
+        {central && <section aria-label="Planos activos" className="mt-4 rounded-lg border border-line bg-surface p-3">
+          <h2 className="mb-2 text-lg">Planos activos</h2>
+          {publishedPlans.loading && <p role="status">Cargando planos…</p>}
+          <ul className="max-h-56 space-y-1 overflow-y-auto">
+            {publishedPlans.data?.map(next => <li key={next.id}>
+              <button type="button" className="directory-row w-full text-left" aria-pressed={summary?.id === next.id}
+                onClick={() => { selectPlan(next); setView({ kind: 'plan' }); focus('#plan'); }}>
+                {next.name}
+              </button>
+            </li>)}
+          </ul>
+        </section>}
       </div>
 
-      {central && <div className={!showPlan ? 'hidden' : view.kind === 'plan' ? 'min-w-0' : 'hidden min-w-0 md:block'}>
+      {central && <div className={!showPlan ? 'hidden' : view.kind === 'plan' || view.kind === 'area' ? 'min-w-0' : 'hidden min-w-0 md:block'}>
         {view.kind === 'plan' && selected && item && <button className="console-back mb-2" onClick={() => {
           setView(selected);
           focus('#locate-case');
@@ -173,26 +204,23 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
         <PlanViewer plan={plan} pending={pending} failed={failed} retry={() => summary && selectPlan(summary)}
           markers={markers} filters={validRange(filters) ? filters : {}} api={plans} onExpired={onExpired}
           cameras={assigned} cameraId={target} onCamera={showArea} summary={summary} publishedPlans={publishedPlans}
-          cameraRecords={cameraRecords} activity={planEntries.length} showActivity={() => showArea()}
           selectPlan={next => { setView({ kind: 'plan' }); selectPlan(next); }} />
       </div>}
 
-      {central && view.kind === 'area' && <section id="area" aria-labelledby="camera-activity" className="min-w-0 rounded-lg border border-line bg-surface">
-        <header className="space-y-2 border-b border-line px-4 py-3">
-          <button className="console-back" onClick={() => {
-            setView({ kind: 'plan', cameraId: view.cameraId });
-            focus(view.marker ? '.plan-grid button[aria-pressed="true"]' : view.cameraId ? '#camera-select' : '#plan-activity', '#plan');
-          }}>← Volver al plano</button>
-          <h2 id="camera-activity" tabIndex={-1} className="text-lg">
-            {view.cameraId ? 'Actividad de la cámara' : 'Actividad del plano'} ({related.length})
-          </h2>
-          <p className="text-sm text-muted">{view.cameraId && (names.cameras[view.cameraId] ?? view.cameraId) + ' · '}{summary?.name}</p>
-        </header>
+      {central && view.kind === 'area' && <Modal wide title={'Cámara ' + (names.cameras[view.cameraId ?? ''] ?? view.cameraId ?? '')}
+        close={() => setView({ kind: 'plan', cameraId: view.cameraId })}>
+        <section id="area" aria-labelledby="camera-activity" className="min-w-0">
+          <h3 id="camera-activity" tabIndex={-1} className="text-lg">Actividad de la cámara ({related.length})</h3>
+          <p className="text-sm text-muted">{summary?.name}</p>
         {view.marker && feed.markers.error && <p className="p-4 text-danger">{feed.markers.error}</p>}
         {!related.length && <p className="p-4 text-muted">Sin situaciones disponibles.</p>}
         <CaseList items={related} names={names} now={now} central filters={validRange(filters) ? filters : {}}
           pick={next => pick(next, view)} />
-      </section>}
+        {view.cameraId && <CameraAnalysis key={view.cameraId} cameraId={view.cameraId}
+          active={assigned.find(camera => camera.id === view.cameraId)?.status === 'ACTIVE'}
+          canUpload={admin} api={videoAnalysis} onExpired={onExpired} />}
+        </section>
+      </Modal>}
 
       {view.kind === 'case' && item && <div key={view.key} id="operational-detail" tabIndex={-1}
         className="min-w-0 space-y-4 rounded-lg border border-line bg-surface p-4 wrap-anywhere">
@@ -245,13 +273,8 @@ export function ConsolePage({ target: noticeTarget, evidence, incidents, review,
           focus(item ? '#review-case' : view.origin?.origin ? '#camera-activity' : '#review-link');
         }} />}
 
-      {central && view.kind === 'reports' && <section className="min-w-0 space-y-4 rounded-lg border border-line bg-surface p-4">
-        <button className="console-back hidden md:block" onClick={() => navigate('activity')}>← Volver a la actividad</button>
-        <h2 className="text-lg">Buscar por incidencia</h2>
-        <ReportLookup open={showReport} />
-      </section>}
       {central && view.kind === 'report' && <ReportPanel key={view.id} id={view.id} api={incidents} expire={onExpired} canDelete={admin}
-        close={() => { setView({ kind: 'reports' }); focus(row('report' + view.id)); }} refresh={() => {
+        close={() => { setView({ kind: 'activity' }); focus('[aria-label="Informes pendientes"] [data-case="' + CSS.escape('report' + view.id) + '"]'); }} refresh={() => {
           if (closedId === view.id) setClosedId(undefined);
           feed.reload();
         }} />}

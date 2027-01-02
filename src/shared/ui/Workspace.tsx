@@ -69,7 +69,7 @@ export function MasterDetail({ list, children, active, back, close, busy, placeh
     <div ref={directory} tabIndex={-1} className={'directory ' + (active ? 'hidden md:block' : '')}>{list}</div>
     <div ref={detail} tabIndex={-1} className={'min-w-0 space-y-4 rounded-lg border border-line bg-surface p-4 sm:p-5 ' +
       (active ? '' : 'hidden md:block')}>
-      {active && <button type="button" disabled={busy} className="console-back" onClick={close}>← {back}</button>}
+      {active && back && <button type="button" disabled={busy} className="console-back" onClick={close}>← {back}</button>}
       {children ?? <EmptyState>{placeholder}</EmptyState>}
     </div>
   </div>;

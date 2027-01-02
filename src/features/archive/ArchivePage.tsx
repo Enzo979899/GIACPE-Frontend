@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { reportIncidentConsulted } from '../notifications/consulted.ts';
 import { ArchiveButton } from '../../shared/ui/ArchiveButton.tsx';
 import { Button } from '../../shared/ui/Button.tsx';
 import { EmptyState, MasterDetail, SummaryFilters, WorkspaceHeader } from '../../shared/ui/Workspace.tsx';
@@ -10,6 +11,7 @@ import type { IncidentReportPort } from '../incidents/report.ts';
 import { EvidencePanel } from '../evidence/EvidencePanel.tsx';
 import type { EvidencePort } from '../evidence/evidence.ts';
 import { priorities, types, tones, validRange } from '../operations/activeAttention.ts';
+import { detectionCode, detectionLabel } from '../../shared/locale/es.ts';
 import { eligible, type ArchiveFilters, type ArchivePort, type CaseRow, type Kind } from './archive.ts';
 
 type Props = { api: ArchivePort; reports: IncidentReportPort; evidence: EvidencePort; admin: boolean; expire: () => void };
@@ -53,6 +55,7 @@ export function ArchivePage({ central, target, ...props }: Props & { central: bo
   }
 
   function applyFilters(next: ArchiveFilters) {
+    if (next.detectionType) next = { ...next, detectionType: detectionCode(next.detectionType) };
     const valid = validRange(next);
     setInvalid(!valid);
     if (!valid) return;
@@ -87,7 +90,7 @@ export function ArchivePage({ central, target, ...props }: Props & { central: bo
         <button type="button" className="directory-row" disabled={archiving || records.loading} data-row={row.type + row.id}
           aria-pressed={selectedKey === row.type + row.id} onClick={() => { select(row.type + row.id); setUnavailable(false); }}>
           <span>
-            <strong>{types[row.type]} · {row.detectionType}</strong>
+            <strong>{types[row.type]} · {detectionLabel(row.detectionType)}</strong>
             <small>{row.id.slice(0, 8)} · {new Date(row.detectedAt).toLocaleString('es-ES')}</small>
             <span>{statuses[row.status]} · <span className={tones[row.maxPriority]}>Prioridad {priorities[row.maxPriority]}</span></span>
           </span>
@@ -112,7 +115,7 @@ export function ArchivePage({ central, target, ...props }: Props & { central: bo
         {applied.map(([key, value]) => {
           const label = key === 'from' || key === 'to'
             ? (key === 'from' ? 'Desde ' : 'Hasta ') + value.replace('T', ' ')
-            : key === 'detectionType' ? value : filterLabels[value] ?? value;
+            : key === 'detectionType' ? detectionLabel(value) : filterLabels[value] ?? value;
           return <button key={key} className="console-mode max-w-full flex-auto sm:flex-none" disabled={archiving}
             aria-label={'Quitar filtro: ' + label} onClick={() => applyFilters({ ...filters, [key]: '' })}>
             {label} ×
@@ -125,7 +128,7 @@ export function ArchivePage({ central, target, ...props }: Props & { central: bo
       }} onReset={() => { setScope(''); applyFilters({}); }}>
         <label>Detección desde<input type="datetime-local" name="from" defaultValue={filters.from ?? ''} /></label>
         <label>Hasta (sin incluir)<input type="datetime-local" name="to" defaultValue={filters.to ?? ''} /></label>
-        <label>Tipo de detección<input name="detectionType" defaultValue={filters.detectionType ?? ''} placeholder="Ej. SMOKE" /></label>
+        <label>Tipo de detección<input name="detectionType" defaultValue={filters.detectionType ? detectionLabel(filters.detectionType) : ''} placeholder="Ej. humo" /></label>
         {central && <label>Tipo de caso<select name="type" defaultValue={filters.type ?? ''}>
           <option value="">Todos</option><option value="ALERT">Alerta</option><option value="INCIDENT">Incidencia</option>
         </select></label>}
@@ -171,6 +174,11 @@ function CasePanel({ api, reports, evidence, kind, canArchive, canDelete, id, ro
     return { history, allowed };
   }, [api, canArchive, id, kind, row.status]);
   const { data, loading, loadError, busy, error, notice, reload, save } = useRecords(load, expire);
+  useEffect(() => {
+    if (data && row.type === 'INCIDENT' && !loading && !loadError) {
+      reportIncidentConsulted(id, 'ARCHIVED');
+    }
+  }, [data, id, row.type, loading, loadError]);
 
   async function confirmArchive() {
     const saved = await save(() => archive(kind, id), current => ({ ...current, allowed: false }),
@@ -180,7 +188,7 @@ function CasePanel({ api, reports, evidence, kind, canArchive, canDelete, id, ro
 
   return <article id="case-detail" tabIndex={-1} className="grid min-w-0 gap-4 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3>{types[row.type]} · {row.detectionType} · {new Date(row.detectedAt).toLocaleString('es-ES')}</h3>
+      <h3>{types[row.type]} · {detectionLabel(row.detectionType)} · {new Date(row.detectedAt).toLocaleString('es-ES')}</h3>
       <span className={tones[row.maxPriority]}>Prioridad {priorities[row.maxPriority]}</span>
     </div>
     {notice && <p role="status">{notice}</p>}

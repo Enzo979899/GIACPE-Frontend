@@ -15,8 +15,7 @@ type Props = { api: PlansPort; onExpired: () => void };
 
 export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { cameras: CamerasPort; canEdit: boolean }) {
   const [editing, setEditing] = useState<PlanSummary>();
-  const [dialog, setDialog] = useState<'upload' | 'review'>();
-  const [reviewId, setReviewId] = useState('');
+  const [dialog, setDialog] = useState<'upload'>();
   const load = useCallback(() => Promise.all([api.list(), api.archived()]), [api]);
   const records = useRecords(load, onExpired);
   const [plans = [], archived = []] = records.data ?? [];
@@ -39,7 +38,6 @@ export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { camera
   const visible = scope === 'unpublished' ? unpublished : scope === 'published' ? published : plans;
   const explicit = visible.find(item => item.id === params.get('plano'));
   const selected = explicit ?? (desktop ? visible[0] : undefined);
-  const reviewing = plans.find(item => item.id === reviewId);
   const availableCameras = catalog.loadError ? [] : catalog.data;
 
   function setPreview(id: string) {
@@ -49,10 +47,9 @@ export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { camera
     setScope('');
     setPreview(id);
   }
-  function open(next: 'upload' | 'review') {
+  function open(next: 'upload') {
     setError('');
     setNotice('');
-    setReviewId(selected?.id ?? plans[0]?.id ?? '');
     setDialog(next);
   }
   function close() {
@@ -90,8 +87,6 @@ export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { camera
   return <div className="work-page space-y-4">
     <WorkspaceHeader title="Planos del recinto">
       <Button variant="secondary" disabled={busy || records.loading} onClick={() => { records.reload(); catalog.reload(); }}>Actualizar datos</Button>
-      <Button variant="secondary" aria-haspopup="dialog" disabled={busy || records.loading || !plans.length || records.loadError}
-        onClick={() => open('review')}>Revisar y asignar plano</Button>
       {canEdit && <Button aria-haspopup="dialog" disabled={busy} onClick={() => open('upload')}>Cargar plano</Button>}
     </WorkspaceHeader>
     {notice && <p role="status" className="text-mint">{notice}</p>}
@@ -103,28 +98,6 @@ export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { camera
       showPlan(created.id);
       return 'Plano cargado sin publicar.';
     }, 'Comprueba que el nombre del plano esté disponible.')} />}
-    {dialog === 'review' && <Modal wide title="Revisar y asignar plano" close={close}>
-      <Field label="Plano">
-        <select value={reviewId} disabled={busy || records.loading} onChange={event => {
-          setError('');
-          setReviewId(event.target.value);
-        }}>
-          {plans.map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
-        </select>
-      </Field>
-      {error && <p role="alert">{error}</p>}
-      {records.loadError || !reviewing ? <p role="alert">Plano no disponible. Actualiza los datos.</p> :
-        <Review key={reviewing.id} api={api} id={reviewing.id} onExpired={onExpired} cameras={availableCameras}
-          actions={ready => <div className="flex flex-wrap items-center justify-between gap-2">
-            {!busy && <Link className="console-back" to={'/asignaciones?asignar=' + encodeURIComponent(reviewing.id)}>Asignar a un efectivo</Link>}
-            {reviewing.enabled ? <StatusBadge tone="positive">Publicado</StatusBadge> :
-              canEdit && <Button disabled={!ready || busy || records.loading} onClick={() => run(async () => {
-                await api.activate(reviewing.id);
-                showPlan(reviewing.id);
-                return 'Plano publicado.';
-              })}>Publicar plano</Button>}
-          </div>} />}
-    </Modal>}
     {records.loading && <p role="status">Consultando planos…</p>}
     {!records.loading && !records.loadError && <>
       <div className={explicit ? 'hidden flex-wrap items-center gap-3 md:flex' : 'flex flex-wrap items-center gap-3'}>
@@ -154,7 +127,7 @@ export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { camera
             })}>Recuperar plano</Button>}
           </li>)}
         </ul>
-      </section> : <MasterDetail active={explicit?.id} back="Volver a planos" busy={busy} close={() => setPreview('')}
+      </section> : <MasterDetail active={explicit?.id} back="" busy={busy} close={() => setPreview('')}
         placeholder="Selecciona un plano para ver sus cámaras."
         list={<>
           <h3>Planos</h3>
@@ -170,6 +143,7 @@ export function PlansPage({ api, onExpired, cameras, canEdit }: Props & { camera
         {selected && <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3>{selected.name}</h3>
+            {explicit && <Button variant="secondary" className="md:hidden" onClick={() => setPreview('')}>Cerrar</Button>}
             <Link className="console-back" to={'/asignaciones?plano=' + encodeURIComponent(selected.id)}>Ver efectivos</Link>
           </div>
           <Review key={selected.id} api={api} id={selected.id} onExpired={onExpired} cameras={availableCameras} />

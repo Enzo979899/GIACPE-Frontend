@@ -42,10 +42,10 @@ export function Detail({ item, names, now, planName, locate }: {
 
 type Section = 'activity' | 'plan' | 'reports';
 
-export function Overview({ feed, entries, central, filters, section, showShortcuts, navigate, shortcut, review }: {
+export function Overview({ feed, entries, central, filters, section, showShortcuts, navigate, shortcut }: {
   feed: Feed; entries: Entry[]; central: boolean; filters: Filters; section: Section;
   showShortcuts: boolean;
-  navigate: (section: Section) => void; shortcut: (filters: Filters) => void; review: () => void;
+  navigate: (section: Section) => void; shortcut: (filters: Filters) => void;
 }) {
   const { summary, list, markers, busy, reload } = feed;
   const cards = [
@@ -54,10 +54,6 @@ export function Overview({ feed, entries, central, filters, section, showShortcu
     { label: 'Incidencias', name: 'Incidencias activas', count: summary.data?.activeIncidents, filters: { type: 'INCIDENT' } },
     { label: 'Prioridad alta', count: list.data && entries.filter(e => e.maxPriority === 'HIGH').length, filters: { priority: 'HIGH' } },
   ];
-  const reports = <button className="console-mode" aria-pressed={section === 'reports'}
-    aria-label={'Informes pendientes · ' + (summary.data?.pendingHumanReports ?? '—')} onClick={() => navigate('reports')}>
-    Informes <b>{summary.data?.pendingHumanReports ?? '—'}</b>
-  </button>;
 
   return <header className="grid items-center gap-3 xl:grid-cols-[auto_1fr_auto] xl:gap-5">
     <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${central ? 'xl:contents' : 'xl:col-span-full'}`}>
@@ -71,7 +67,6 @@ export function Overview({ feed, entries, central, filters, section, showShortcu
       <div role="group" aria-label="Vistas de la consola" className="flex gap-1 md:hidden">
         <button className="console-mode" aria-pressed={section === 'activity'} onClick={() => navigate('activity')}>Actividad</button>
         <button className="console-mode" aria-pressed={section === 'plan'} onClick={() => navigate('plan')}>Plano</button>
-        {reports}
       </div>
       {section === 'plan' && Object.values(filters).some(Boolean) && <button className="text-left text-sm text-mint md:hidden"
         onClick={() => navigate('activity')}>{validRange(filters) ? 'Ver filtros activos' : 'Corregir fechas del filtro'}</button>}
@@ -84,11 +79,7 @@ export function Overview({ feed, entries, central, filters, section, showShortcu
             onClick={() => shortcut(card.filters)}>
             {card.label} <b className={card.filters.priority && tones.HIGH}>{card.count ?? '—'}</b>
           </button>)}
-          <div className="hidden md:block">{reports}</div>
         </div>
-        <button id="review-link" onClick={review} className="ml-auto min-h-9 cursor-pointer text-sm font-medium text-mint hover:underline">
-          Revisión de alertas
-        </button>
       </div>
     </>}
     <div aria-live="polite" className="order-last col-span-full text-sm text-danger empty:hidden">

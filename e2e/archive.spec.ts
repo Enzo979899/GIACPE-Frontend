@@ -117,12 +117,12 @@ for (const action of ['Aplicar filtros', 'Limpiar filtros']) {
     await page.route('**/api/cases/archived*', route => route.fulfill({ status: 503 }), { times: 1 });
     await page.getByRole('button', { name: 'Filtros', exact: true }).click();
     const detection = page.getByLabel('Tipo de detección');
-    await detection.fill('FIRE');
+    await detection.fill('Fuego');
     await page.getByRole('button', { name: 'Aplicar filtros' }).click();
     await expect(page.getByRole('alert')).toContainText('No se pudo consultar el archivo');
 
     const apply = action === 'Aplicar filtros';
-    if (apply) await detection.fill('SMOKE');
+    if (apply) await detection.fill('Humo');
     const retry = page.waitForRequest('**/api/cases/archived*');
     await page.getByRole('button', { name: action }).click();
     expect(new URL((await retry).url()).searchParams.get('detectionType')).toBe(apply ? 'SMOKE' : null);
@@ -140,7 +140,7 @@ test('validates the detection interval and sends the same six filters to both li
   await page.getByText('Aplicar filtros').click();
   await expect(page.getByRole('alert')).toContainText('posterior');
   await page.getByLabel('Hasta (sin incluir)').fill('2026-03-01T11:00');
-  await page.getByLabel('Tipo de detección').fill(' SMOKE ');
+  await page.getByLabel('Tipo de detección').fill(' humo ');
   await page.getByLabel('Estado', { exact: true }).selectOption('RESOLVED');
   await page.getByLabel('Tipo de caso').selectOption('INCIDENT');
   await page.getByLabel('Prioridad máxima').selectOption('HIGH');
@@ -160,7 +160,7 @@ test('validates the detection interval and sends the same six filters to both li
 test('archive preserves a filter when returning and supports removing it independently', async ({ page }) => {
   await setup(page, 'ROLE_MANAGER', true);
   await page.getByRole('button', { name: 'Filtros', exact: true }).click();
-  await page.getByLabel('Tipo de detección').fill('SMOKE');
+  await page.getByLabel('Tipo de detección').fill('Humo');
   await page.getByLabel('Prioridad máxima').selectOption('HIGH');
   await page.getByRole('button', { name: 'Aplicar filtros' }).click();
   await page.getByRole('button', { name: /Ver historial/ }).click();
@@ -168,5 +168,5 @@ test('archive preserves a filter when returning and supports removing it indepen
   const next = page.waitForRequest('**/api/cases/archived*');
   await page.getByRole('button', { name: 'Quitar filtro: Alta' }).click();
   expect(Object.fromEntries(new URL((await next).url()).searchParams)).toEqual({ detectionType: 'SMOKE' });
-  await expect(page.getByLabel('Tipo de detección')).toHaveValue('SMOKE');
+  await expect(page.getByLabel('Tipo de detección')).toHaveValue('Humo');
 });

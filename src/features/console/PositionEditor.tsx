@@ -39,11 +39,12 @@ function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }:
   id: string; setBusy: (busy: boolean) => void; onPositionsChanged: () => void;
 }) {
   const load = useCallback(async () => {
-    const [details, image, cameraList] = await Promise.all([
-      api.details(id), api.image(id), cameras.list(),
+    const [details, image, cameraList, freeCameras] = await Promise.all([
+      api.details(id), api.image(id), cameras.list(), cameras.unassigned(),
     ]);
     const targets = cameraList.map(c => ({ id: c.id, label: 'Cámara ' + c.technicalReference }));
-    return { details, image, targets };
+    const unassigned = freeCameras.map(c => ({ id: c.id, label: 'Cámara ' + c.technicalReference }));
+    return { details, image, targets, unassigned };
   }, [api, id, cameras]);
   const [creating, setCreating] = useState(false);
   const { data, loadError, loading, reload, busy, save, error, notice } = useRecords(load, onExpired);
@@ -64,8 +65,9 @@ function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }:
     return <p role="alert">No se pudo abrir el plano. Vuelve a seleccionarlo para reintentar.</p>;
   }
   if (!data) return <p role="status">Cargando plano y elementos…</p>;
-  const { details, targets } = data;
+  const { details, targets, unassigned } = data;
   const selected = targets.find(target => target.id === cameraId);
+  const free = unassigned.filter(target => !details.cameras.some(p => p.targetId === target.id));
   const valid = [point.x, point.y].every(v => v !== '' && Number(v) >= 0 && Number(v) <= 100);
 
   async function submit(target: Selection) {
@@ -78,8 +80,11 @@ function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }:
           ...previous.details.cameras.filter(p => p.targetId !== targetId), saved,
         ] },
       }), 'Posición guardada · ' + target.label,
-      'Conflicto de posición. Comprueba si la cámara ya figura en otro plano activo.');
-    if (saved && !details.cameras.some(position => position.targetId === targetId)) onPositionsChanged();
+      'Esta cámara ya está vinculada a otro plano. Retira primero su posición en el plano de origen.');
+    if (saved) {
+      if (!details.cameras.some(position => position.targetId === targetId)) onPositionsChanged();
+      reload();
+    } else reload();
     setShowResult(true);
     setBusy(false);
   }
@@ -90,8 +95,10 @@ function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }:
       ...previous, details: { ...previous.details, cameras: previous.details.cameras.filter(p => p.targetId !== target.id) },
     }), 'Posición retirada.', 'Desactiva el plano antes de retirar una cámara.');
     if (removed) {
+      setCameraId('');
       setPoint({ x: '', y: '' });
       onPositionsChanged();
+      reload();
     }
     setShowResult(true);
     setBusy(false);
@@ -123,8 +130,14 @@ function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }:
         <img ref={attach} alt={details.plan.name} className="block w-full rounded-md"
           onLoad={() => setReady(true)} onError={() => setFailed(true)} />
         {details.cameras.map(p => selected?.id === p.targetId ? null :
-          <span key={p.targetId} style={{ left: p.x * 100 + '%', top: p.y * 100 + '%' }}
-            className="absolute size-3 -translate-1/2 border-2 border-white bg-ink" />
+          <button type="button" key={p.targetId} style={{ left: p.x * 100 + '%', top: p.y * 100 + '%' }}
+            aria-label={'Editar ' + (targets.find(t => t.id === p.targetId)?.label ?? p.targetId)}
+            onClick={() => {
+              setCameraId(p.targetId);
+              setPoint({ x: String(p.x * 100), y: String(p.y * 100) });
+              setShowResult(false);
+            }}
+            className="absolute z-10 size-5 -translate-1/2 rounded-full border-2 border-white bg-ink focus-visible:ring-2 focus-visible:ring-mint" />
         )}
         {selected && <button type="button" aria-label="Situar en el plano" title="Pulsa Intro para centrar el punto"
           className="absolute inset-0 cursor-crosshair" onClick={event => {
@@ -145,18 +158,18 @@ function Placement({ id, api, cameras, onExpired, setBusy, onPositionsChanged }:
         event.preventDefault();
         if (selected && valid && !busy) void submit(selected);
       }}>
-        <Field label="Cámara">
-          <select value={cameraId} onChange={event => {
+        <Field label="Cámaras sin asignar">
+          <select value={free.some(t => t.id === cameraId) ? cameraId : ''} disabled={!free.length} onChange={event => {
             const value = event.target.value;
             setShowResult(false);
             setCameraId(value);
-            const saved = details.cameras.find(p => p.targetId === value);
-            setPoint(saved ? { x: String(saved.x * 100), y: String(saved.y * 100) } : { x: '', y: '' });
+            setPoint({ x: '', y: '' });
           }}>
-            <option value="">{targets.length ? 'Selecciona una cámara' : 'Sin cámaras disponibles'}</option>
-            {targets.map(target => <option key={target.id} value={target.id}>{target.label}</option>)}
+            <option value="">{free.length ? 'Selecciona una cámara' : 'No hay cámaras sin asignar'}</option>
+            {free.map(target => <option key={target.id} value={target.id}>{target.label}</option>)}
           </select>
         </Field>
+        {selected && <p role="status">{selected.label}{details.cameras.some(p => p.targetId === selected.id) ? ' · En este plano' : ' · Sin asignar'}</p>}
         <p className="text-sm text-muted">Toca el plano o introduce porcentajes desde la esquina superior izquierda. El punto menta indica la posición elegida.</p>
         {(['x', 'y'] as const).map(axis => <Field key={axis} label={axis === 'x' ? 'X horizontal (%)' : 'Y vertical (%)'}>
           <input type="number" min="0" max="100" step="any" required disabled={!selected} value={point[axis]}

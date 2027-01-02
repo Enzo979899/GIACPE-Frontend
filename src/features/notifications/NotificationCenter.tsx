@@ -1,9 +1,11 @@
 import { Link } from 'react-router';
 import { isCaseTarget } from './notifications.ts';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { incidentConsulted } from './consulted.ts';
 import { HttpError } from '../../shared/errors.ts';
 import { Modal } from '../../shared/ui/Modal.tsx';
 import { Button } from '../../shared/ui/Button.tsx';
+import { operationalTextEs } from '../../shared/locale/es.ts';
 import { usePolling, type Load, type Snapshot } from '../../shared/usePolling.ts';
 import type { Notice, NotificationPort } from './notifications.ts';
 
@@ -12,11 +14,16 @@ export function NotificationCenter({ api, expire, central }: { central: boolean;
   const [inbox, setInbox] = useState<Snapshot<Notice[]>>({});
   const [saving, setSaving] = useState<string>();
   const [failure, setFailure] = useState('');
+  const inFlight = useRef(new Set<string>());
+  const autoAttempted = useRef(new Set<string>());
+  const consultedTarget = useRef<{ id: string; scope: string; at: number } | null>(null);
   const refresh = useCallback((load: Load) => load(api.inbox, setInbox), [api]);
   const { busy, reload } = usePolling(refresh, expire);
   const pending = inbox.data?.filter(item => item.readStatus === 'PENDING').length;
 
-  async function markRead(id: string) {
+  const markRead = useCallback(async (id: string) => {
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
     setSaving(id);
     setFailure('');
     try {
@@ -29,9 +36,36 @@ export function NotificationCenter({ api, expire, central }: { central: boolean;
       setFailure('No se pudo registrar la lectura.');
       reload();
     } finally {
+      inFlight.current.delete(id);
       setSaving(undefined);
     }
-  }
+  }, [api, expire, reload]);
+
+  const readConsulted = useCallback(() => {
+    const target = consultedTarget.current;
+    if (!target) return;
+    for (const notice of inbox.data ?? []) {
+      if (notice.readStatus === 'PENDING' && notice.target?.type === 'INCIDENT'
+          && notice.target.id === target.id && notice.target.scope === target.scope
+          && Date.parse(notice.occurredAt) <= target.at && !autoAttempted.current.has(notice.id)) {
+        autoAttempted.current.add(notice.id);
+        void markRead(notice.id);
+      }
+    }
+  }, [inbox.data, markRead]);
+
+  useEffect(() => {
+    const consulted = (event: Event) => {
+      const { id, scope } = (event as CustomEvent<{ id: string; scope: string }>).detail;
+      consultedTarget.current = { id, scope, at: Date.now() };
+      autoAttempted.current.clear();
+      readConsulted();
+    };
+    window.addEventListener(incidentConsulted, consulted);
+    return () => window.removeEventListener(incidentConsulted, consulted);
+  }, [readConsulted]);
+
+  useEffect(() => { readConsulted(); }, [readConsulted]);
 
   return <>
     <Button variant="secondary" className="flex items-center gap-2 whitespace-nowrap max-md:px-2" aria-haspopup="dialog" onClick={() => setOpen(true)}>
@@ -60,7 +94,7 @@ export function NotificationCenter({ api, expire, central }: { central: boolean;
               <strong className={unread ? 'text-mint' : ''}>{unread ? 'Pendiente' : 'Leída'}</strong>
               <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString('es-ES')}</time>
             </div>
-            <p>{item.description}</p>
+            <p>{operationalTextEs(item.description)}</p>
             {isCaseTarget(item.target) && (central || item.target.type === 'INCIDENT') &&
               <Link className="mr-3 inline-flex min-h-11 items-center font-medium text-mint hover:underline"
                 state={{ target: item.target }} to={item.target.scope === 'ACTIVE' ? '/' : '/archivo'}

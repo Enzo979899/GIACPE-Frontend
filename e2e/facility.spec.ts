@@ -75,6 +75,7 @@ test('admin creates a camera in a plan, changes its status and deletes it from t
   });
   const camera = () => ({ id: 'c', technicalReference: 'CAM-01', status, videoReference: null });
   await page.route('**/api/cameras', r => r.fulfill({ json: listed ? [camera()] : [] }));
+  await page.route('**/api/cameras?unassigned=true', r => r.fulfill({ json: [] }));
   await page.route('**/api/cameras/c/status', r => {
     if (tracking) return r.fulfill({ status: 409 });
     status = r.request().postDataJSON().status;
@@ -94,7 +95,8 @@ test('admin creates a camera in a plan, changes its status and deletes it from t
   await expect(page.getByLabel('Zona')).toHaveCount(0);
   await page.getByRole('button', { name: 'Crear cámara' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: 'Cámara', exact: true })).toHaveValue('c');
+  await expect(page.getByRole('combobox', { name: 'Cámaras sin asignar' })).toBeDisabled();
+  await expect(page.getByText('Cámara CAM-01 · En este plano')).toBeVisible();
   await expect(page.getByLabel('X horizontal')).toHaveValue('50');
   await expect(page.getByLabel('Y vertical')).toHaveValue('50');
   await expect(page.getByLabel('Posición de Cámara CAM-01')).toBeVisible();
