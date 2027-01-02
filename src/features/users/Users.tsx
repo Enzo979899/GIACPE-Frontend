@@ -233,7 +233,7 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
   }
 
   return (
-    <div className="space-y-4">
+    <div className="work-page space-y-4">
       <WorkspaceHeader title="Usuarios">
         {!enrolling && <Button variant="secondary" disabled={busy || listing.loading} onClick={() => run(reload)}>Actualizar lista</Button>}
         <Button disabled={busy} onClick={() => {
@@ -300,35 +300,37 @@ export function Users({ api, email, onSessionExpired }: { api: UsersPort; email:
             }} />}
         </MasterDetail>
       </>}
-      {enrolling && <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 lg:grid-cols-2">
-        <div className="space-y-4">
-          <h3>Preautorizar usuario</h3>
-          <form onSubmit={preauthorize}>
-            <Field label="Nombre">
-              <input name="name" maxLength={150} required />
-            </Field>
-            <Field label="Correo electrónico">
-              <input name="email" type="email" maxLength={255} required />
-            </Field>
-            <RoleSelect placeholder />
-            <Button type="submit" disabled={busy || listing.loading}>Enviar invitación</Button>
-          </form>
+      {enrolling && <div className="work-scroll space-y-4">
+        <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 lg:grid-cols-2">
+          <div className="space-y-4">
+            <h3>Preautorizar usuario</h3>
+            <form onSubmit={preauthorize}>
+              <Field label="Nombre">
+                <input name="name" maxLength={150} required />
+              </Field>
+              <Field label="Correo electrónico">
+                <input name="email" type="email" maxLength={255} required />
+              </Field>
+              <RoleSelect placeholder />
+              <Button type="submit" disabled={busy || listing.loading}>Enviar invitación</Button>
+            </form>
+          </div>
+          <div className="space-y-4">
+            <h3>Renovar invitación</h3>
+            <form onSubmit={renew}>
+              <Field label="Usuario">
+                <select ref={renewInput} value={renewId} onChange={event => { setRenewId(event.target.value); setInvitation(null); setFeedback(''); }} required>
+                  <option value="">Selecciona un usuario</option>
+                  {listing.users?.filter(user => user.activationStatus !== 'ACTIVATED').map(user =>
+                    <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
+                </select>
+              </Field>
+              <Button type="submit" disabled={busy}>Enviar invitación</Button>
+            </form>
+          </div>
         </div>
-        <div className="space-y-4">
-          <h3>Renovar invitación</h3>
-          <form onSubmit={renew}>
-            <Field label="Usuario">
-              <select ref={renewInput} value={renewId} onChange={event => { setRenewId(event.target.value); setInvitation(null); setFeedback(''); }} required>
-                <option value="">Selecciona un usuario</option>
-                {listing.users?.filter(user => user.activationStatus !== 'ACTIVATED').map(user =>
-                  <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
-              </select>
-            </Field>
-            <Button type="submit" disabled={busy}>Enviar invitación</Button>
-          </form>
-        </div>
+        {invitation && <Invitation key={invitation.activationUrl} invitation={invitation} />}
       </div>}
-      {invitation && <Invitation key={invitation.activationUrl} invitation={invitation} />}
     </div>
   );
 }

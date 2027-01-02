@@ -60,3 +60,13 @@ test('manager filters failures on mobile without upload controls', async ({ page
   await expect(page.getByRole('button', { name: /patio.mp4/ })).toBeFocused();
   expect(await page.locator('html').evaluate(el => el.scrollWidth)).toBe(320);
 });
+
+test('analysis keeps the historical camera id when a reference is reused', async ({ page }) => {
+  await page.route('**/api/auth/me', r => r.fulfill({ json: { email: 'manager@example.test', roles: ['ROLE_MANAGER'] } }));
+  await page.route('**/api/cameras', r => r.fulfill({ json: [{ id: 'other', technicalReference: 'Patio', status: 'ACTIVE' }] }));
+  await page.route(jobs, r => r.fulfill({ json: [{ ...job, status: 'SUCCEEDED' }] }));
+  await page.goto('/analisis-video');
+  await page.getByRole('button', { name: /patio.mp4/ }).click();
+  await expect(page.getByText(/^c · /).last()).toBeVisible();
+  await expect(page.getByText(/^Patio · /)).toHaveCount(0);
+});

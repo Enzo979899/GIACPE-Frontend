@@ -26,7 +26,21 @@ test('signs in, keeps the session after reload, and signs out', async ({ page })
   await page.reload();
   await expect(page.getByText('test@example.test', { exact: false })).toBeVisible();
   await expect(page.getByText('Menú', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  const logout = page.getByRole('button', { name: 'Cerrar sesión' });
+  const dialog = page.getByRole('dialog', { name: 'Cerrar sesión' });
+  for (const dismiss of ['cross', 'escape', 'outside']) {
+    await logout.click();
+    await dialog.getByText('¿Seguro que quieres cerrar la sesión?').click();
+    await expect(dialog).toBeVisible();
+    if (dismiss === 'outside') await page.mouse.click(2, 2);
+    else if (dismiss === 'escape') await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(logout).toBeFocused();
+    expect(signedIn).toBe(true);
+  }
+  await logout.click();
+  await dialog.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();

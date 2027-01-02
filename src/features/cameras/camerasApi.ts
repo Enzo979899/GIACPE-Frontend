@@ -5,10 +5,12 @@ const path = '/api/cameras';
 
 export const camerasApi: CamerasPort = {
   list: () => readJson<Camera[]>(path),
-  delete: id => write("DELETE", path + "/" + encodeURIComponent(id) + "?permanent=true"),
-  archive: id => write('DELETE', path + '/' + encodeURIComponent(id)),
+  delete: id => write('DELETE', path + '/' + encodeURIComponent(id)),
   changeStatus: (id, status) => write<Camera>('PUT', path + '/' + encodeURIComponent(id) + '/status', { status }),
-  create: (input) => write<Camera>('POST', path, input),
+  async create(input) {
+    const { id, technicalReference, status, videoReference } = await write<Camera>('POST', path, input);
+    return { id, technicalReference, status, videoReference };
+  },
   configureVideo: (id, videoReference) =>
     write<Camera>('PUT', path + '/' + encodeURIComponent(id) + '/video-source', { videoReference }),
   update: (id, input) => write<Camera>('PUT', path + '/' + id, input),

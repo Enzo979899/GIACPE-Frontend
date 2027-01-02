@@ -7,18 +7,18 @@ import type { EvidencePort } from './features/evidence/evidence.ts';
 import type { IncidentPort } from './features/incidents/incidents.ts';
 import type { ReviewPort } from './features/review/review.ts';
 import type { AttentionPort } from './features/operations/activeAttention.ts';
-import type { FloorPlansPort } from './features/console/floorPlans.ts';
+import type { PlansPort } from './features/console/plans.ts';
+import { Modal } from './shared/ui/Modal.tsx';
 import { Button } from './shared/ui/Button.tsx';
 import { ConsolePage } from './features/console/ConsolePage.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import logo from './assets/giacpe.png';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
-import { FloorsPage } from './features/console/FloorsPage.tsx';
 import { CamerasPage } from './features/cameras/CamerasPage.tsx';
 import type { CamerasPort } from './features/cameras/cameras.ts';
 import { Users } from './features/users/Users.tsx';
-import { FloorAssignmentsPage } from './features/users/FloorAssignmentsPage.tsx';
-import type { FloorAssignmentsPort, UsersPort } from './features/users/users.ts';
+import { PlanAssignmentsPage } from './features/users/PlanAssignmentsPage.tsx';
+import type { PlanAssignmentsPort, UsersPort } from './features/users/users.ts';
 import { Login } from './features/auth/Login.tsx';
 
 import { HttpError } from './shared/errors.ts';
@@ -26,15 +26,15 @@ import type { Credentials, Session, SessionPort } from './features/auth/session.
 import type { VideoAnalysisPort } from './features/video-analysis/videoAnalysis.ts';
 import { VideoAnalysisPage } from './features/video-analysis/VideoAnalysisPage.tsx';
 
-export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, cameras, users, floorAssignments, videoAnalysis }: {
+export function App({ notifications, archive, evidence, incidents, review, attention, plans, session, cameras, users, planAssignments, videoAnalysis }: {
   archive: ArchivePort;
   evidence: EvidencePort;
   incidents: IncidentPort;
   review: ReviewPort;
   notifications: NotificationPort;
   attention: AttentionPort;
-  plans: FloorPlansPort;
-  session: SessionPort; cameras: CamerasPort; users: UsersPort; floorAssignments: FloorAssignmentsPort;
+  plans: PlansPort;
+  session: SessionPort; cameras: CamerasPort; users: UsersPort; planAssignments: PlanAssignmentsPort;
   videoAnalysis: VideoAnalysisPort;
 }) {
   const [user, setUser] = useState<Session | null>(null);
@@ -42,6 +42,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   const [sessionError, setSessionError] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [logout, setLogout] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname, state, key } = useLocation();
   const target = isCaseTarget(state?.target) ? state.target : undefined;
@@ -52,6 +53,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
 
   const expireSession = useCallback(() => {
     setMenuOpen(false);
+    setLogout(false);
     setUser(null);
     setMessage('La sesión ha caducado. Vuelve a entrar.');
   }, []);
@@ -89,6 +91,7 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   }
 
   async function signOut() {
+    setLogout(false);
     setBusy(true);
     setMessage('');
     try {
@@ -105,14 +108,19 @@ export function App({ notifications, archive, evidence, incidents, review, atten
   }
 
   return (
-    <main className={`mx-auto w-full space-y-3 wrap-anywhere px-4 sm:px-6 md:space-y-4 ${user ? 'max-w-[112rem] py-3 md:py-4' : 'max-w-md py-[12vh]'}`}
+    <main className={`mx-auto w-full space-y-3 wrap-anywhere px-4 sm:px-6 md:space-y-4 ${user ? 'app-shell max-w-[112rem] py-3 md:py-4' : 'max-w-md py-[12vh]'}`}
       onKeyDown={event => {
         if (menuOpen && event.key === 'Escape') {
           setMenuOpen(false);
           document.getElementById('sections-toggle')?.focus();
         }
       }}>
-      <header className={user ? 'flex flex-wrap items-center gap-2 md:gap-4' : ''}>
+      {menuOpen && <div aria-hidden="true" className="fixed inset-0 z-30 md:hidden" onClick={() => setMenuOpen(false)} />}
+      {user && logout && <Modal title="Cerrar sesión" close={() => setLogout(false)}>
+        <p>¿Seguro que quieres cerrar la sesión?</p>
+        <div className="facility-actions"><Button variant="danger" disabled={busy} onClick={signOut}>Cerrar sesión</Button></div>
+      </Modal>}
+      <header className={user ? 'relative z-40 flex flex-wrap items-center gap-2 bg-ink md:gap-4' : ''}>
         <h1 className="mr-auto">{user ? <Link to="/" onClick={() => setMenuOpen(false)}><img src={logo} alt="GIACPE" className="w-28 md:w-36" /></Link>
           : <img src={logo} alt="GIACPE" className="mx-auto w-44" />}</h1>
         {user && <>
@@ -129,12 +137,12 @@ export function App({ notifications, archive, evidence, incidents, review, atten
               <h2 className="text-sm">Mi sesión</h2>
               <p className="text-sm text-muted">{user.email}</p>
             </div>
-            <Button className="shrink-0" variant="secondary" disabled={busy} onClick={signOut}>Cerrar sesión</Button>
+            <Button className="shrink-0" variant="secondary" disabled={busy} aria-haspopup="dialog" onClick={() => setLogout(true)}>Cerrar sesión</Button>
           </div>
         </>}
       </header>
       {canViewCases && <nav id="principal" aria-label="Principal" onClick={() => setMenuOpen(false)}
-        className={`main-nav flex-col items-stretch md:flex md:flex-row md:items-center ${menuOpen ? '' : 'hidden'}`}>
+        className={`main-nav relative z-40 flex-col items-stretch md:flex md:flex-row md:items-center ${menuOpen ? '' : 'hidden'}`}>
         <NavLink to="/" end>{canViewFacility ? 'Consola' : 'Mis incidencias'}</NavLink>
         {canViewFacility && <>
           <NavLink to="/planos">Recinto</NavLink>
@@ -147,7 +155,6 @@ export function App({ notifications, archive, evidence, incidents, review, atten
       {canViewFacility && (pathname === '/planos' || pathname.startsWith('/planos/')) &&
         <nav className="main-nav" aria-label="Gestión de planos">
           <NavLink to="/planos" end>Planos</NavLink>
-          <NavLink to="/planos/plantas">Plantas</NavLink>
           <NavLink to="/planos/camaras">Cámaras</NavLink>
         </nav>}
       {user && !canViewCases && <p role="alert">Tu cuenta no tiene acceso a la consola.</p>}
@@ -176,15 +183,13 @@ export function App({ notifications, archive, evidence, incidents, review, atten
             {user && canEditFacility && <Route path="/usuarios" element={<Users api={users} email={user.email} onSessionExpired={expireSession} />} />}
             {canViewFacility && <Route path="/analisis-video" element={<VideoAnalysisPage api={videoAnalysis} cameras={cameras} canUpload={canEditFacility} onExpired={expireSession} />} />}
             {canViewFacility && <>
-              <Route path="/asignaciones" element={<FloorAssignmentsPage plans={plans} api={floorAssignments} onExpired={expireSession} />} />
-              <Route path="/plantas" element={<Navigate to="/planos/plantas" replace />} />
-              <Route path="/planos/plantas" element={<FloorsPage api={plans} canEdit={canEditFacility} onExpired={expireSession} />} />
+              <Route path="/asignaciones" element={<PlanAssignmentsPage plans={plans} api={planAssignments} onExpired={expireSession} />} />
               <Route path="/camaras" element={<Navigate to="/planos/camaras" replace />} />
               <Route path="/planos/camaras" element={<CamerasPage api={cameras} canEdit={canEditFacility} onExpired={expireSession} />} />
               <Route path="/planos" element={<PlansPage canEdit={canEditFacility} cameras={cameras} api={plans} onExpired={expireSession} />} />
             </>}
             <Route path="*" element={<Navigate to="/" replace state={{
-              denied: Boolean(user) && ['/archivo', '/usuarios', '/plantas', '/camaras', '/asignaciones', '/planos', '/planos/plantas', '/planos/camaras', '/analisis-video'].includes(pathname),
+              denied: Boolean(user) && ['/archivo', '/usuarios', '/camaras', '/asignaciones', '/planos', '/planos/camaras', '/analisis-video'].includes(pathname),
             }} />} />
           </Routes>
         </>

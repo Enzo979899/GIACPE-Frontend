@@ -13,11 +13,13 @@ export function WorkspaceHeader({ title, children, refresh, disabled }: {
   </div>;
 }
 
-export function SummaryFilters({ label, options, value, onChange, disabled }: {
-  label: string; options: { id: string; label: string; count?: number }[];
+export function SummaryFilters({ label, options, value, onChange, disabled, horizontal }: {
+  horizontal?: boolean; label: string; options: { id: string; label: string; count?: number }[];
   value: string; onChange: (id: string) => void; disabled?: boolean;
 }) {
-  return <div role="group" aria-label={label} className="flex flex-wrap gap-2 max-sm:[&:has(b)>button]:basis-32">
+  return <div role="group" aria-label={label} className={horizontal
+    ? 'flex min-w-0 gap-2 overflow-x-auto py-1 whitespace-nowrap [&>button]:flex-none [&>button]:max-w-none [&>button]:outline-offset-[-3px]'
+    : 'flex flex-wrap gap-2 max-sm:[&:has(b)>button]:basis-32'}>
     {options.map(option => <button type="button" className="console-mode max-w-full flex-auto px-3 py-2 disabled:opacity-60 sm:flex-none"
       key={option.id} aria-pressed={option.id === value} disabled={disabled} onClick={() => onChange(option.id)}>
       {option.label}{option.count !== undefined && <b className="tabular-nums">{option.count}</b>}
@@ -53,15 +55,17 @@ export function MasterDetail({ list, children, active, back, close, busy, placeh
   const previous = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (active) {
-      detail.current?.focus({ preventScroll: true });
-      detail.current?.scrollIntoView({ block: 'nearest' });
+      if (!document.activeElement?.matches('[aria-haspopup="dialog"]')) {
+        detail.current?.focus({ preventScroll: true });
+      }
+      detail.current?.scrollTo(0, 0);
     } else if (previous.current && (document.activeElement === document.body || detail.current?.contains(document.activeElement))) {
       const row = directory.current?.querySelector<HTMLElement>('[data-row="' + CSS.escape(previous.current) + '"]');
       (row ?? directory.current)?.focus();
     }
     previous.current = active;
   }, [active]);
-  return <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(18rem,38%)_minmax(0,1fr)]">
+  return <div className="work-grid grid min-w-0 items-start gap-4 md:grid-cols-[minmax(18rem,38%)_minmax(0,1fr)]">
     <div ref={directory} tabIndex={-1} className={'directory ' + (active ? 'hidden md:block' : '')}>{list}</div>
     <div ref={detail} tabIndex={-1} className={'min-w-0 space-y-4 rounded-lg border border-line bg-surface p-4 sm:p-5 ' +
       (active ? '' : 'hidden md:block')}>

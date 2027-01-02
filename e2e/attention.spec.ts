@@ -24,10 +24,11 @@ test.beforeEach(async ({ page }) => {
     { cameraId: 'c', total: 2, maxPriority: 'HIGH', members: [alert, incident] },
   ] }));
   await page.route('**/api/cameras', route => route.fulfill({ json: [{ id: 'c', technicalReference: 'CAM01' }] }));
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ json: [] }));
+  await page.route('**/api/plans', route => route.fulfill({ json: [{ id: 'z', name: 'Acceso', enabled: false }] }));
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: [] }));
 });
 
-test('filters preserve global counts and reports open without a floor plan', async ({ page }) => {
+test('filters preserve global counts and reports open without a plan', async ({ page }) => {
   await page.route('**/api/incidents/case0001/report', r => r.fulfill({ json: pendingReport }));
   await session(page, 'ROLE_GLOBAL_ADMIN');
   await page.goto('/');
@@ -61,7 +62,7 @@ test('officer uses only the scoped list on a narrow screen', async ({ page }) =>
   await page.route(list, route => route.fulfill({ json: [incident] }));
   const restricted: string[] = [];
   page.on('request', r => {
-    if (/api\/(dashboard\/summary|map|cameras|floors)/.test(r.url())) restricted.push(r.url());
+    if (/api\/(dashboard\/summary|map|cameras|plans)/.test(r.url())) restricted.push(r.url());
   });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
@@ -76,16 +77,16 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await page.route('**/api/incidents/**', route => route.fulfill({ status: 404 }));
   const image = await page.screenshot();
   let images = 0;
-  await page.route('**/api/floors?activeOnly=true', route => route.fulfill({ json: ['1','2'].map(id =>
-    ({ id, planId: id, enabled: true, name: 'Planta ' + id })) }));
-  await page.route('**/api/floor-plans/*', route => {
+  await page.route('**/api/plans?activeOnly=true', route => route.fulfill({ json: ['1','2'].map(id =>
+    ({ id, enabled: true, name: 'Plano ' + id })) }));
+  await page.route('**/api/plans/*', route => {
     const id = route.request().url().slice(-1);
     return route.fulfill({ json: {
-      plan: { id, floorId: id, enabled: true, name: 'Plano ' + id },
+      plan: { id, enabled: true, name: 'Plano ' + id },
       cameras: id === '2' ? [{ targetId: 'c', x: 0.5, y: 0.5 }] : [],
     } });
   });
-  await page.route('**/api/floor-plans/*/image', route => {
+  await page.route('**/api/plans/*/image', route => {
     images++;
     return route.fulfill({ body: image, contentType: 'image/png' });
   });
@@ -102,27 +103,27 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(page.getByRole('button', { name: 'Actualizar' })).toBeEnabled();
   expect(images).toBe(2);
-  const floor = page.locator('#area');
-  await expect(floor.getByText('Fuera del filtro')).toHaveCount(1);
-  const cameraAlert = floor.getByRole('button', { name: /Alerta · alert001.*Alta.*Pendiente/ });
+  const plan = page.locator('#area');
+  await expect(plan.getByText('Fuera del filtro')).toHaveCount(1);
+  const cameraAlert = plan.getByRole('button', { name: /Alerta · alert001.*Alta.*Pendiente/ });
   await cameraAlert.press('Enter');
   await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
   await page.getByText('Volver a la cámara').click();
   await expect(cameraAlert).toBeFocused();
-  await floor.getByRole('button', { name: /Incidencia · case0001.*Baja.*Abierta/ }).click();
+  await plan.getByRole('button', { name: /Incidencia · case0001.*Baja.*Abierta/ }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
   await page.route(list, route => route.fulfill({ json: [incident] }));
   await page.getByRole('button', { name: 'Actualizar' }).click();
   await expect(page.locator('.plan-grid button')).toHaveAttribute('aria-label', /Cámara CAM01 · 0 de 1 · Prioridad Baja/);
   await page.getByText('Volver a la cámara').click();
-  await expect(floor.getByText('Actividad de la cámara (1)')).toBeVisible();
-  await floor.getByRole('button', { name: /case0001/ }).click();
+  await expect(plan.getByText('Actividad de la cámara (1)')).toBeVisible();
+  await plan.getByRole('button', { name: /case0001/ }).click();
   await page.route(list, route => route.fulfill({ json: [alert, incident] }));
   await page.route(markers, route => route.fulfill({ status: 403 }));
   await page.getByRole('button', { name: 'Actualizar' }).click();
-  await expect(floor.getByText('Acceso denegado.')).toBeVisible();
+  await expect(plan.getByText('Acceso denegado.')).toBeVisible();
   await expect(page.getByLabel('Detalle operativo')).toHaveCount(0);
-  await expect(floor.getByRole('button', { name: /case0001/ })).toHaveCount(0);
+  await expect(plan.getByRole('button', { name: /case0001/ })).toHaveCount(0);
 
   const panel = page.locator('#attention');
   await panel.getByRole('button', { name: 'Quitar filtro: Alerta' }).click();
@@ -130,7 +131,7 @@ test('locates the selected camera, shows totals and retains the image on refresh
   await panel.getByRole('button', { name: /alert001/ }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('alert001');
   await page.getByText('Volver al listado').click();
-  await page.getByLabel('Plantas activas').selectOption('1');
+  await page.getByLabel('Planos activos').selectOption('1');
   await expect(page.getByAltText('Plano 1')).toBeVisible();
   await panel.getByRole('button', { name: /case0001/ }).click();
   await expect(page.getByLabel('Detalle operativo')).toContainText('case0001');
@@ -248,7 +249,7 @@ test.describe('incident management', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/auth/csrf', route => route.fulfill({ json: { headerName: 'X-CSRF', token: 'test' } }));
     await page.route('**/api/users/field-officers', route => route.fulfill({ json: [
-      { id: 'one', name: 'Ana', floorId: 'z' }, { id: 'two', name: 'Luis', floorId: null },
+      { id: 'one', name: 'Ana', planId: 'z' }, { id: 'two', name: 'Luis', planId: null },
     ] }));
   });
 
@@ -278,6 +279,8 @@ test.describe('incident management', () => {
     await expect(detail).toContainText('En curso');
     await expect(panel).toContainText('En curso');
     await expect(panel.getByText('Asignar', { exact: true })).toBeDisabled();
+    await expect(panel.getByLabel('Efectivo responsable')).toContainText('Ana · Acceso');
+    await expect(panel.getByLabel('Efectivo responsable')).toContainText('Luis · Sin plano');
     await panel.getByLabel('Efectivo responsable').selectOption('one');
     await panel.getByText('Asignar', { exact: true }).click();
     await expect(detail).toContainText('Responsable: one');
@@ -684,4 +687,19 @@ test('portable MP4 evidence opens in the native player', async ({ page }) => {
   if (supported) await expect.poll(() => player.evaluate(element => (element as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
   await page.getByText('Actualizar evidencias').click();
   await expect(player).toHaveCount(0);
+});
+
+test('deleted camera history stays attached to its id after reference reuse', async ({ page }) => {
+  await page.route('**/api/cameras', route => route.fulfill({ json: [{ id: 'replacement', technicalReference: 'CAM01' }] }));
+  await page.route('**/api/incidents/case0001/history', route => route.fulfill({ json: { cameraId: 'c', entries: [activation] } }));
+  await page.route('**/api/incidents/case0001/evidence', route => route.fulfill({ json: [] }));
+  await page.goto('/');
+  const row = page.locator('#attention').getByRole('button', { name: /case0001/ });
+  await expect(row).not.toContainText('CAM01');
+  await row.click();
+  await expect(page.getByLabel('Detalle operativo')).toContainText('Cámara: c');
+  await page.getByText('Ver seguimiento').click();
+  await expect(page.getByText('Cámara histórica: c')).toBeVisible();
+  await page.getByText('Ver evidencias').click();
+  await expect(page.getByText('No hay evidencias registradas.')).toBeVisible();
 });

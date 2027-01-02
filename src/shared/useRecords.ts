@@ -47,9 +47,9 @@ export function useRecords<T>(load: () => Promise<T>, onExpired: () => void) {
     } catch (failure) {
       const status = failure instanceof HttpError ? failure.status : undefined;
       if (status === 401) onExpired();
-      else if (status === 400) setError('Revisa los datos del formulario.');
+      else if (status === 400) setError(conflictMessage(failure, 'Revisa los datos del formulario.'));
       else if (status === 403) setError('No tienes permiso para realizar esta operación.');
-      else if (status === 404) setError('El registro seleccionado ya no está disponible.');
+      else if (status === 404) setError(conflictMessage(failure, 'El registro seleccionado ya no está disponible.'));
       else if (status === 409) setError(conflictMessage(failure, conflict));
       else setError('No se pudo guardar el cambio. Inténtalo de nuevo.');
       return false;

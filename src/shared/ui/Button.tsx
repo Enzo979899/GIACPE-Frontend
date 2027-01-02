@@ -15,6 +15,10 @@ export function Button({ variant = 'primary', type = 'button', className = '', .
       className={`ui-button min-h-10 rounded-md border px-4 py-2 text-sm font-semibold
         enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${variants[variant]} ${className}`}
       {...props}
+      onClick={event => {
+        if (props['aria-haspopup'] === 'dialog') event.currentTarget.focus({ preventScroll: true });
+        props.onClick?.(event);
+      }}
     />
   );
 }
